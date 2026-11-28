@@ -10,8 +10,9 @@ for (const movil of [false, true]) {
   test('calendario de paciente: consulta y cancelación ' + (movil ? 'móvil' : 'escritorio'), async ({ page }, info) => {
     await page.setViewportSize({ width: movil ? 390 : 1440, height: 1000 });
     await sesion(page);
-    const inicio = new Date(); inicio.setHours(23, 0, 0, 0);
-    const turno = { id: 2, doctor: { nombre: 'Laura', apellido: 'Méndez', especialidades: [{ idEspecialidad: 1, descripcionEsp: 'Cardiología' }] }, estado: 'pendiente', fechaHoraTurno: inicio.toISOString(), duracionTurnoMinutos: 30, obraSocial: null };
+    await page.clock.setFixedTime(new Date('2026-11-04T08:00:00-03:00'));
+    const inicio = new Date('2026-11-04T23:00:00-03:00');
+    const turno = { id: 2, doctor: { nombre: 'Laura', apellido: 'Méndez', especialidades: [{ idEspecialidad: 1, descripcionEsp: 'Cardiología' }] }, especialidad: 'Cardiología', estado: 'pendiente', fechaHoraTurno: inicio.toISOString(), duracionTurnoMinutos: 30, obraSocial: null };
     await page.route('**/api/turnos/mios?**', r => r.fulfill({ json: { data: [turno] } }));
     await page.route('**/api/turnos/2', r => r.fulfill({ json: { data: turno } }));
     let cancelado = false;

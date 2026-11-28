@@ -5,8 +5,7 @@ import { ObraSocial } from '../obraSocial/obraSocial.entidad.js';
 import { MotivoCancelacion } from '../motivoCancelacion/motivoCancelacion.entidad.js';
 
 // pendiente: recien creado. cancelado: lo cancelo el paciente. asistido: se presento y lo
-// confirma el doctor. no_asistido: no aparecio ni cancelo (lo pone el doctor a mano, o el
-// sistema solo a las 12hs de pasada la fecha del turno)
+// confirma el doctor. no_asistido: el sistema lo registra al vencer la cortesía.
 export type EstadoTurno = 'pendiente' | 'cancelado' | 'asistido' | 'no_asistido';
 
 @Entity()
@@ -19,6 +18,14 @@ export class Turno {
 
   @ManyToOne(() => Doctor)
   doctor!: Doctor;
+
+  // Nombre al momento de la reserva. Los turnos anteriores pueden no tenerlo.
+  @Property({ nullable: true })
+  especialidad?: string;
+
+  // Identificador histórico para filtrar incluso si cambia el nombre del catálogo.
+  @Property({ nullable: true })
+  especialidadId?: number;
 
   // obra social elegida por el paciente para este turno puntual (de las que tiene asociadas)
   @ManyToOne(() => ObraSocial, { nullable: true })

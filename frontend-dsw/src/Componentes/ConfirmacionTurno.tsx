@@ -11,6 +11,8 @@ import { formatearFechaHora } from '../Servicios/formatoFechaHora';
 interface Props {
   doctor: Doctor;
   horario: string;
+  especialidadId: number | "";
+  onEspecialidad?: (id: number) => void;
   obrasSociales: ObraSocial[];
   obraSocialId: number | 'sin-obra-social' | '';
   cargandoObrasSociales: boolean;
@@ -22,10 +24,12 @@ interface Props {
   onCancelar: () => void;
 }
 
-export default function ConfirmacionTurno({ doctor, horario, obrasSociales, obraSocialId, cargandoObrasSociales, reservando, confirmado, error, onObraSocial, onConfirmar, onCancelar }: Props) {
+export default function ConfirmacionTurno({ doctor, horario, especialidadId, onEspecialidad, obrasSociales, obraSocialId, cargandoObrasSociales, reservando, confirmado, error, onObraSocial, onConfirmar, onCancelar }: Props) {
   const navigate = useNavigate();
   const tituloId = useId();
   const bloqueado = reservando || confirmado;
+  const especialidades = doctor.especialidades ?? [];
+  const especialidad = especialidades.find(e => e.idEspecialidad === especialidadId);
   const cobertura = obraSocialId === 'sin-obra-social' ? 'Sin obra social' : obrasSociales.find(os => os.id === obraSocialId)?.nombre;
 
   useEffect(() => {
@@ -61,7 +65,7 @@ export default function ConfirmacionTurno({ doctor, horario, obrasSociales, obra
             <PersonOutlineRoundedIcon color="action" />
             <Box>
               <Typography sx={{ fontWeight: 600 }}>Dr./Dra. {doctor.nombre} {doctor.apellido}</Typography>
-              <Typography variant="body2" color="text.secondary">{doctor.especialidades?.map(esp => esp.descripcionEsp).join(' · ')}</Typography>
+              <Typography variant="body2" color="text.secondary">{especialidad?.descripcionEsp}</Typography>
             </Box>
           </Stack>
           <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
@@ -71,6 +75,13 @@ export default function ConfirmacionTurno({ doctor, horario, obrasSociales, obra
             <LocalHospitalOutlinedIcon color="action" /><Typography>{cobertura}</Typography>
           </Stack>}
         </Stack>
+        {!confirmado && onEspecialidad && especialidades.length > 1 && (
+          <TextField select fullWidth label="Especialidad" value={especialidadId} disabled={reservando}
+            onChange={e => onEspecialidad(Number(e.target.value))} sx={{ mb: 2 }}>
+            {especialidades.map(e => <MenuItem key={e.idEspecialidad} value={e.idEspecialidad}>{e.descripcionEsp}</MenuItem>)}
+          </TextField>
+        )}
+        {!confirmado && onEspecialidad && !especialidades.length && <Alert severity="info" sx={{ mb: 2 }}>El profesional no tiene especialidades disponibles para reservar.</Alert>}
         {!confirmado && (cargandoObrasSociales ? <CircularProgress size={24} aria-label="Cargando obras sociales" /> :
           <TextField select fullWidth label="Obra social a usar en este turno" value={obraSocialId} disabled={reservando}
             onChange={e => { const valor = e.target.value; onObraSocial(valor === '' || valor === 'sin-obra-social' ? valor : Number(valor)); }}>
@@ -91,7 +102,7 @@ export default function ConfirmacionTurno({ doctor, horario, obrasSociales, obra
       </DialogContent>
       {!confirmado && <DialogActions sx={{ px: 3, pb: 3, gap: 1 }}>
         <Button disabled={reservando} onClick={onCancelar}>Cancelar</Button>
-        <Button variant="contained" disabled={reservando || cargandoObrasSociales || obraSocialId === ''} onClick={onConfirmar}
+        <Button variant="contained" disabled={reservando || cargandoObrasSociales || especialidadId === '' || obraSocialId === ''} onClick={onConfirmar}
           startIcon={reservando ? <CircularProgress size={18} color="inherit" /> : undefined}>
           {reservando ? 'Reservando…' : 'Confirmar'}
         </Button>

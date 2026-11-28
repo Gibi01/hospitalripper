@@ -54,24 +54,26 @@ export default function Perfil() {
       .finally(() => setLoading(false));
   }, [usuario]);
 
-  const handleChange =
+  const cambiarCampoPerfil =
     (campo: keyof PerfilUsuario) => (e: ChangeEvent<HTMLInputElement>) => {
       setPerfil((prev) => (prev ? { ...prev, [campo]: e.target.value } : prev));
     };
 
-  const handleFotoChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = ""; // asi se puede volver a elegir el mismo archivo si lo corrige
-    if (!file) return;
+  const seleccionarFotoPerfil = (evento: ChangeEvent<HTMLInputElement>) => {
+    const archivo = evento.target.files?.[0];
+    evento.target.value = ""; // Permite volver a seleccionar el mismo archivo.
+    if (!archivo) {
+      return;
+    }
 
     setErrorFoto(null);
 
-    const esPng = file.type === "image/png" || file.name.toLowerCase().endsWith(".png");
+    const esPng = archivo.type === "image/png" || archivo.name.toLowerCase().endsWith(".png");
     if (!esPng) {
       setErrorFoto("El archivo debe ser una imagen .png.");
       return;
     }
-    if (file.size > MAX_FOTO_BYTES) {
+    if (archivo.size > MAX_FOTO_BYTES) {
       setErrorFoto("La imagen no puede pesar más de 2MB.");
       return;
     }
@@ -81,18 +83,20 @@ export default function Perfil() {
       setPerfil((prev) => (prev ? { ...prev, foto: lector.result as string } : prev));
     };
     lector.onerror = () => setErrorFoto("No se pudo leer el archivo.");
-    lector.readAsDataURL(file);
+    lector.readAsDataURL(archivo);
   };
 
-  const abrirConfirmarEliminarFoto = () => {
+  const pedirConfirmacionParaEliminarFoto = () => {
     setConfirmarEliminarFoto(true);
     setErrorEliminarFoto(null);
   };
 
-  // esto se guarda al toque, no espera al boton "Guardar cambios" como el resto del form
-  // asi se ve de una que quedo con el avatar por defecto
+  // La eliminación actualiza el perfil y el avatar en el momento.
   const confirmarEliminacionFoto = async () => {
-    if (!usuario) return;
+    if (!usuario) {
+      return;
+    }
+
     setEliminandoFoto(true);
     setErrorEliminarFoto(null);
     try {
@@ -110,9 +114,11 @@ export default function Perfil() {
     }
   };
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!perfil || !usuario) return;
+  const guardarCambiosPerfil = async (evento: FormEvent) => {
+    evento.preventDefault();
+    if (!perfil || !usuario) {
+      return;
+    }
 
     setGuardando(true);
     setErrorGuardar(null);
@@ -126,7 +132,6 @@ export default function Perfil() {
         telefonoCelular: perfil.telefonoCelular,
       });
       setPerfil(actualizado);
-      // actualiza el avatar del navbar al toque sin recargar la pagina
       actualizarUsuario({ foto: actualizado.foto ?? null });
       setMensajeGuardadoOk("Perfil actualizado.");
       setGuardadoOk(true);
@@ -174,14 +179,14 @@ export default function Perfil() {
           </Alert>
         )}
 
-        <Box component="form" onSubmit={handleSubmit} noValidate>
+        <Box component="form" onSubmit={guardarCambiosPerfil} noValidate>
           <TextField
             fullWidth
             margin="normal"
             type="email"
             label="Email"
             value={perfil.email}
-            onChange={handleChange("email")}
+            onChange={cambiarCampoPerfil("email")}
           />
           <Box sx={{ mt: 2, mb: 1 }}>
             <Typography variant="body2" sx={{ mb: 1 }}>
@@ -195,10 +200,10 @@ export default function Perfil() {
             <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
               <Button variant="outlined" component="label">
                 Elegir archivo
-                <input type="file" accept=".png,image/png" hidden onChange={handleFotoChange} />
+                <input type="file" accept=".png,image/png" hidden onChange={seleccionarFotoPerfil} />
               </Button>
               {perfil.foto && (
-                <Button color="error" onClick={abrirConfirmarEliminarFoto}>
+                <Button color="error" onClick={pedirConfirmacionParaEliminarFoto}>
                   Quitar foto
                 </Button>
               )}
@@ -213,21 +218,21 @@ export default function Perfil() {
             margin="normal"
             label="DNI"
             value={perfil.dni ?? ""}
-            onChange={handleChange("dni")}
+            onChange={cambiarCampoPerfil("dni")}
           />
           <TextField
             fullWidth
             margin="normal"
             label="Domicilio"
             value={perfil.direccion ?? ""}
-            onChange={handleChange("direccion")}
+            onChange={cambiarCampoPerfil("direccion")}
           />
           <TextField
             fullWidth
             margin="normal"
             label="Teléfono celular"
             value={perfil.telefonoCelular ?? ""}
-            onChange={handleChange("telefonoCelular")}
+            onChange={cambiarCampoPerfil("telefonoCelular")}
           />
 
           <Button

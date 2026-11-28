@@ -9,24 +9,10 @@ import { orm } from '../../shared/orm.js';
 import { limpiarInput, validarCamposRequeridos, parsearIdNumerico } from '../../shared/validacion.js';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../shared/errores.js';
 
-import { LockMode, type EntityManager } from '@mikro-orm/core';
-import { Turno } from '../turno/turno.entidad.js';
-import { encolarNotificacion } from '../turno/notificacionTurno.servicio.js';
 import { bloquearDoctor } from '../agenda/agenda.servicio.js';
-const em = orm.em;
+import { desactivarDoctor } from './baja/desactivarDoctor.js';
 
-async function darDeBaja(tx: EntityManager, doctor: Doctor) {
-  doctor.activo = false;
-  const turnos = await tx.find(Turno, { doctor, estado: 'pendiente', fechaHoraTurno: { $gte: new Date() } },
-    { populate: ['usuario', 'doctor.usuario'], lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
-  for (const turno of turnos) {
-    turno.estado = 'cancelado';
-    turno.fechaHoraCancelacion = new Date();
-    turno.motivoCancelacion = 'Baja del profesional';
-    encolarNotificacion(tx, turno, 'cancelado');
-  }
-  return turnos.length;
-}
+const em = orm.em;
 
 // en el alta ademas de la matricula se cargan los datos de la cuenta (Usuario) del doctor
 const CAMPOS_ALTA = [
@@ -88,7 +74,7 @@ async function resolverDoctorDelUsuario(usuarioId: number): Promise<Doctor> {
   return doctor;
 }
 
-async function findAll(req: Request, res: Response) {
+async function listarDoctores(req: Request, res: Response) {
   const filtro: Record<string, unknown> = {};
   // el admin ve tambien los dados de baja (para poder reactivarlos), el resto (paciente,
   // doctor o sin sesion) solo ve los activos
@@ -103,7 +89,7 @@ async function findAll(req: Request, res: Response) {
   res.status(200).json({ message: 'encontrados todos los doctores', data: doctores.map(serializarDoctor) });
 }
 
-async function findOne(req: Request, res: Response) {
+async function obtenerDoctorPorMatricula(req: Request, res: Response) {
   const matricula = parsearIdNumerico(req.params.matricula);
   const doctor = await em.findOneOrFail(Doctor, { matricula }, { populate: ['usuario', 'especialidades'] });
   if (!doctor.activo && req.usuario?.rol !== 'admin') {
@@ -113,12 +99,12 @@ async function findOne(req: Request, res: Response) {
 }
 
 // GET /api/doctores/mios, el doctor logueado consulta su propio registro (matricula, etc)
-async function misDatos(req: Request, res: Response) {
+async function obtenerMisDatosDoctor(req: Request, res: Response) {
   const doctor = await resolverDoctorDelUsuario(req.usuario!.id);
   res.status(200).json({ message: 'tu registro de doctor', data: serializarDoctor(doctor) });
 }
 
-async function add(req: Request, res: Response) {
+async function registrarDoctor(req: Request, res: Response) {
   const { matricula, especialidadIds, ...datosUsuario } = req.body.sanitizedInput as {
     matricula: unknown;
     especialidadIds?: number[];
@@ -165,7 +151,7 @@ async function add(req: Request, res: Response) {
   res.status(201).json({ message: 'doctor creado', data: serializarDoctor(doctor) });
 }
 
-async function update(req: Request, res: Response) {
+async function actualizarDoctor(req: Request, res: Response) {
   const matricula = parsearIdNumerico(req.params.matricula);
   const data = await orm.em.fork().transactional(async tx => {
     const doctor = await bloquearDoctor(tx, matricula);
@@ -178,7 +164,7 @@ async function update(req: Request, res: Response) {
       if (especialidades.length !== new Set(especialidadIds).size) throw new BadRequestError('Alguna especialidad no existe');
       doctor.especialidades.set(especialidades);
     }
-    if (activo === false) await darDeBaja(tx, doctor);
+    if (activo === false) await desactivarDoctor(tx, doctor);
     if (activo === true) doctor.activo = true;
     return serializarDoctor(doctor);
   });
@@ -187,9 +173,9 @@ async function update(req: Request, res: Response) {
 
 // DELETE /api/doctores/:matricula, es baja logica nomas, nunca se borra de la base
 // (ni el doctor ni sus turnos), solo deja de aparecer como opcion para reservar
-async function remove(req: Request, res: Response) {
+async function darDeBajaDoctor(req: Request, res: Response) {
   const matricula = parsearIdNumerico(req.params.matricula);
-  const cancelados = await orm.em.fork().transactional(async tx => darDeBaja(tx, await bloquearDoctor(tx, matricula)));
+  const cancelados = await orm.em.fork().transactional(async tx => desactivarDoctor(tx, await bloquearDoctor(tx, matricula)));
   res.status(200).json({ message: 'doctor dado de baja; notificaciones encoladas', data: { cancelados } });
 }
 
@@ -198,10 +184,10 @@ export {
   sanitizeDoctorEdicion,
   validarDoctorCreacion,
   resolverDoctorDelUsuario,
-  findAll,
-  findOne,
-  misDatos,
-  add,
-  update,
-  remove,
+  listarDoctores,
+  obtenerDoctorPorMatricula,
+  obtenerMisDatosDoctor,
+  registrarDoctor,
+  actualizarDoctor,
+  darDeBajaDoctor,
 };

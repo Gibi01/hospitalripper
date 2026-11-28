@@ -24,6 +24,7 @@ export async function perfilAdmin(req: Request, res: Response) {
   res.json({ data: {
     id, nombre: usuario.nombre, apellido: usuario.apellido, email: usuario.email, rol: usuario.rol,
     dni: usuario.dni ?? null, telefonoCelular: usuario.telefonoCelular ?? null, direccion: usuario.direccion ?? null,
+    cuentaBloqueada: Boolean(bloqueado),
     fechaAlta: cuenta?.createdAt ?? null, activo: !bloqueado && doctor?.activo !== false,
     doctor: doctor ? { matricula: doctor.matricula, activo: doctor.activo,
       especialidades: doctor.especialidades.getItems().map(e => ({ idEspecialidad: e.idEspecialidad, descripcionEsp: e.descripcionEsp })) } : null,
@@ -72,6 +73,7 @@ export async function historialAdmin(req: Request, res: Response) {
     duracionTurnoMinutos: t.duracionTurnoMinutos ?? null, estado: t.estado,
     fechaHoraCancelacion: t.fechaHoraCancelacion ?? null, motivoCancelacion: t.motivoCancelacion ?? null,
     motivoCancelacionPreestablecido: t.motivoCancelacionPreestablecido ? { id: t.motivoCancelacionPreestablecido.id, descripcion: t.motivoCancelacionPreestablecido.descripcion } : null,
+    especialidad: t.especialidad ?? null,
     obraSocial: t.obraSocial ? { id: t.obraSocial.id, nombre: t.obraSocial.nombre } : null,
     paciente: { id: t.usuario.id, nombre: t.usuario.nombre, apellido: t.usuario.apellido, dni: t.usuario.dni ?? null, email: t.usuario.email, telefonoCelular: t.usuario.telefonoCelular ?? null },
     doctor: { matricula: t.doctor.matricula, nombre: t.doctor.usuario.nombre, apellido: t.doctor.usuario.apellido, activo: t.doctor.activo,

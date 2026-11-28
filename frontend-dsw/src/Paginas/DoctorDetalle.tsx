@@ -27,12 +27,12 @@ import { getDoctor } from "../Servicios/doctoresService";
 import {
   getDisponibilidadDoctor,
   getDisponibilidadMesDoctor,
-  reservarTurno,
 } from "../Servicios/turnosService";
 import { getObrasSociales } from "../Servicios/obraSocialService";
 import { useAuth } from "../Contextos/AuthContext";
 
 import ConfirmacionTurno from "../Componentes/ConfirmacionTurno";
+import { useConfirmarReserva } from "../turnos/reserva/useConfirmarReserva";
 import CalendarioTurnos from "../Componentes/CalendarioTurnos";
 import { guardarReservaPendiente, leerReservaPendiente, borrarReservaPendiente } from '../Servicios/reservaPendiente';
 
@@ -63,10 +63,19 @@ export default function DoctorDetalle() {
   const [obraSocialId, setObraSocialId] = useState<number | "sin-obra-social" | "">("");
   const [cargandoObrasSociales, setCargandoObrasSociales] = useState(false);
 
+  const [especialidadElegida, setEspecialidadElegida] = useState<number | "">("");
+  const especialidades = doctor?.especialidades ?? [];
+  const especialidadId = especialidades.length === 1 ? especialidades[0].idEspecialidad
+    : especialidades.some(e => e.idEspecialidad === especialidadElegida) ? especialidadElegida : "";
+
   const [slotElegido, setSlotElegido] = useState<string | null>(null);
-  const [reservando, setReservando] = useState(false);
-  const [confirmado, setConfirmado] = useState(false);
-  const [errorReserva, setErrorReserva] = useState<string | null>(null);
+  const {
+    confirmarReserva,
+    confirmado,
+    errorReserva,
+    limpiarErrorReserva,
+    reservando,
+  } = useConfirmarReserva();
 
   useEffect(() => {
     if (!matricula) return;
@@ -132,39 +141,44 @@ export default function DoctorDetalle() {
       });
       return;
     }
+    setEspecialidadElegida("");
     setSlotElegido(slot);
-    setErrorReserva(null);
+    limpiarErrorReserva();
     setObraSocialId("");
   };
 
-  const confirmarReserva = async () => {
-    if (!slotElegido || obraSocialId === "" || reservando || confirmado) return;
-    guardarReservaPendiente({ ruta: location.pathname, fecha, doctorId: matriculaNum, horario: slotElegido, obraSocialId });
-    setReservando(true);
-    setErrorReserva(null);
-    try {
-      await reservarTurno(
-        matriculaNum,
-        slotElegido,
-        obraSocialId === "sin-obra-social" ? null : obraSocialId
-      );
-      borrarReservaPendiente();
-      setConfirmado(true);
-    } catch (err) {
-      setErrorReserva(err instanceof Error ? err.message : "No se pudo reservar el turno.");
-      const disponibles = await getDisponibilidadDoctor(matriculaNum, fecha).catch(() => null);
-      if (disponibles) {
-        setSlots(disponibles);
-        if (!disponibles.includes(slotElegido)) {
-          setSlotElegido(null);
-          borrarReservaPendiente();
-          setErrorSlots('El horario que elegiste ya no está disponible. Elegí otro horario.');
-        }
-      }
-    } finally {
-      setReservando(false);
+  async function actualizarDisponibilidadTrasError(horario: string) {
+    const horariosDisponibles = await getDisponibilidadDoctor(matriculaNum, fecha).catch(() => null);
+    if (!horariosDisponibles) {
+      return;
     }
-  };
+
+    setSlots(horariosDisponibles);
+    if (!horariosDisponibles.includes(horario)) {
+      setSlotElegido(null);
+      borrarReservaPendiente();
+      setErrorSlots("El horario que elegiste ya no está disponible. Elegí otro horario.");
+    }
+  }
+
+  function confirmarTurnoSeleccionado() {
+    if (!slotElegido || especialidadId === "" || obraSocialId === "") {
+      return;
+    }
+
+    const doctorId = matriculaNum;
+    return confirmarReserva(
+      {
+        ruta: location.pathname,
+        fecha,
+        doctorId,
+        horario: slotElegido,
+        obraSocialId,
+        especialidadId,
+      },
+      () => actualizarDisponibilidadTrasError(slotElegido),
+    );
+  }
 
   if (loadingDoctor) {
     return (
@@ -253,13 +267,13 @@ export default function DoctorDetalle() {
       </Paper>
 
       {doctor && slotElegido && <ConfirmacionTurno
-        doctor={doctor} horario={slotElegido} obrasSociales={obrasSociales} obraSocialId={obraSocialId}
+        doctor={doctor} especialidadId={especialidadId} onEspecialidad={setEspecialidadElegida} horario={slotElegido} obrasSociales={obrasSociales} obraSocialId={obraSocialId}
         cargandoObrasSociales={cargandoObrasSociales} reservando={reservando} confirmado={confirmado} error={errorReserva}
         onObraSocial={(seleccion) => {
           setObraSocialId(seleccion);
           guardarReservaPendiente({ ruta: location.pathname, fecha, doctorId: doctor.matricula, horario: slotElegido, obraSocialId: seleccion });
         }}
-        onConfirmar={confirmarReserva}
+        onConfirmar={confirmarTurnoSeleccionado}
         onCancelar={() => { borrarReservaPendiente(); setSlotElegido(null); }}
       />}
     </Container>

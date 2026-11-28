@@ -45,11 +45,6 @@ export async function marcarTurnoAsistido(id: number): Promise<TurnoParaDoctor> 
 }
 
 // el doctor marca a mano que el paciente no vino (si no, el sistema lo marca solo a las 12hs)
-export async function marcarTurnoNoAsistido(id: number): Promise<TurnoParaDoctor> {
-  const respuesta = await api.patch<ApiResponse<TurnoParaDoctor>>(`/turnos/${id}/no-asistio`, {});
-  return respuesta.data;
-}
-
 // horarios libres de un doctor en una fecha (YYYY-MM-DD), el backend lo arma a partir de su agenda descontando lo reservado
 export async function getDisponibilidadDoctor(doctorId: number, fecha: string): Promise<string[]> {
   const respuesta = await api.get<ApiResponse<string[]>>(
@@ -72,12 +67,14 @@ export async function getDisponibilidadEspecialidad(
 export async function reservarTurno(
   doctorId: number,
   fechaHoraTurno: string,
-  obraSocialId: number | null
+  obraSocialId: number | null,
+  especialidadId: number
 ): Promise<Turno> {
   const respuesta = await api.post<ApiResponse<Turno>>("/turnos", {
     doctorId,
     fechaHoraTurno,
     obraSocialId,
+    especialidadId,
   });
   return respuesta.data;
 }

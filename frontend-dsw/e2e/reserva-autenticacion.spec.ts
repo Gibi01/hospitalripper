@@ -9,7 +9,7 @@ for (const tipo of ['doctor', 'especialidad']) {
       let reservas = 0;
       const user = { id: 'cuenta-test', name: 'Ana', email: 'ana@test.com', role: 'paciente' };
       const perfil = { id: 1, nombre: 'Ana', apellido: 'Test', email: user.email, rol: 'paciente' };
-      const doctor = { matricula: 1, nombre: 'Ana', apellido: 'Test', especialidades: [] };
+      const doctor = { matricula: 1, nombre: 'Ana', apellido: 'Test', especialidades: [{ idEspecialidad: 1, descripcionEsp: "Clínica médica" }] };
       const horario = new Date();
       horario.setDate(horario.getDate() + 1);
       horario.setHours(10, 0, 0, 0);
@@ -37,7 +37,7 @@ for (const tipo of ['doctor', 'especialidad']) {
       });
       await page.route('**/api/turnos', route => {
         reservas++;
-        expect(route.request().postDataJSON()).toEqual({ doctorId: 1, fechaHoraTurno: horario.toISOString(), obraSocialId: null });
+        expect(route.request().postDataJSON()).toEqual({ doctorId: 1, fechaHoraTurno: horario.toISOString(), obraSocialId: null, especialidadId: 1 });
         return route.fulfill({ status: 201, json: { data: { id: 1 } } });
       });
       const destino = tipo === 'doctor' ? '/doctores/1' : '/especialidades/1/turnos';

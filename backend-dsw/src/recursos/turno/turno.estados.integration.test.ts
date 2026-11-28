@@ -264,11 +264,16 @@ describe('Doctor como usuario + estados de turno', () => {
     expect(resDisp.body.data.length).toBeGreaterThanOrEqual(2);
     const [slotA, slotB] = resDisp.body.data;
 
+    const especialidadIncorrecta = await request(app).post('/api/turnos').set('Cookie', cookiePaciente)
+      .send({ doctorId: MATRICULA, fechaHoraTurno: slotA, especialidadId: idEspecialidad + 100000 });
+    expect(especialidadIncorrecta.status).toBe(400);
+
     const resTurnoA = await request(app)
       .post('/api/turnos')
       .set('Cookie', `${cookiePaciente}`)
-      .send({ doctorId: MATRICULA, fechaHoraTurno: slotA, obraSocialId: idObraSocial });
+      .send({ doctorId: MATRICULA, fechaHoraTurno: slotA, especialidadId: idEspecialidad, obraSocialId: idObraSocial });
     expect(resTurnoA.status).toBe(201);
+    expect(resTurnoA.body.data.especialidad).toBe(`Especialidad test ${sufijo}`);
     expect(resTurnoA.body.data.estado).toBe('pendiente');
     expect(resTurnoA.body.data.obraSocial.id).toBe(idObraSocial);
     turnoAsistidoId = resTurnoA.body.data.id;
@@ -276,9 +281,14 @@ describe('Doctor como usuario + estados de turno', () => {
     const resTurnoB = await request(app)
       .post('/api/turnos')
       .set('Cookie', `${cookiePaciente}`)
-      .send({ doctorId: MATRICULA, fechaHoraTurno: slotB, obraSocialId: idObraSocial });
+      .send({ doctorId: MATRICULA, fechaHoraTurno: slotB, especialidadId: idEspecialidad, obraSocialId: idObraSocial });
     expect(resTurnoB.status).toBe(201);
     turnoNoAsistidoId = resTurnoB.body.data.id;
+
+    const filtrados = await request(app).get(`/api/turnos/mios?doctorId=${MATRICULA + 1}&especialidadId=${idEspecialidad}`)
+      .set('Cookie', cookiePaciente);
+    expect(filtrados.status).toBe(200);
+    expect(filtrados.body.data).toEqual([]);
   });
 
   it('el doctor ve en "atiendo" los turnos pendientes con los datos del paciente', async () => {
@@ -322,6 +332,7 @@ describe('Doctor como usuario + estados de turno', () => {
   });
 
   it('el sistema marca como no asistido un turno pendiente luego de los 15 minutos de cortesía', async () => {
+    expect((await request(app).patch(`/api/turnos/${turnoNoAsistidoId}/no-asistio`).set('Cookie', cookieDoctor)).status).toBe(404);
     const vencido = new Date(Date.now() - 16 * 60 * 1000);
     await orm.em.fork().nativeUpdate(Turno, { id: turnoNoAsistidoId }, { fechaHoraTurno: vencido });
 
@@ -394,7 +405,6 @@ describe('Doctor como usuario + estados de turno', () => {
 
   it('sincroniza el perfil y aplica cambios de rol a la sesión existente', async () => {
     const doctor = await orm.em.fork().findOneOrFail(Usuario, { email: EMAIL_DOCTOR });
-    expect((await request(app).delete(`/api/usuarios/${doctor.id}`).set('Cookie', cookieAdmin)).status).toBe(409);
     expect((await request(app).post('/api/auth/admin/remove-user').set('Cookie', cookieAdmin).send({ userId: doctor.authUserId })).status).toBe(409);
     expect((await request(app).get('/api/doctores/mios').set('Cookie', cookieDoctor)).status).toBe(200);
     expect((await request(app).post('/api/auth/sign-in/email').send({ email: EMAIL_DOCTOR, password: '12345678' })).status).toBe(200);
@@ -434,5 +444,16 @@ describe('Doctor como usuario + estados de turno', () => {
     const cookie = ingreso.headers['set-cookie'][0].split(';')[0];
     expect((await request(app).post('/api/auth/sign-out').set('Cookie', cookie).send({})).status).toBe(200);
     expect((await request(app).get('/api/usuarios/me').set('Cookie', cookie)).status).toBe(401);
+  });
+  it('da de baja la cuenta, revoca sesiones y conserva el historial', async () => {
+    const usuario = await orm.em.fork().findOneOrFail(Usuario, { email: EMAIL_PACIENTE });
+    const login = await request(app).post('/api/auth/sign-in/email').send({ email: EMAIL_PACIENTE, password: '12345678' });
+    expect(login.status).toBe(200);
+    const cookie = login.headers['set-cookie'][0].split(';')[0];
+    expect((await request(app).delete(`/api/usuarios/${usuario.id}`).set('Cookie', cookie)).status).toBe(403);
+    expect((await request(app).delete(`/api/usuarios/${usuario.id}`).set('Cookie', cookieAdmin)).status).toBe(200);
+    expect((await request(app).get('/api/usuarios/me').set('Cookie', cookie)).status).toBe(401);
+    expect((await request(app).post('/api/auth/sign-in/email').send({ email: EMAIL_PACIENTE, password: '12345678' })).status).toBe(403);
+    expect(await orm.em.fork().count(Turno, { usuario: usuario.id })).toBeGreaterThan(0);
   });
 });

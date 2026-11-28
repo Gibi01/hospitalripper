@@ -7,6 +7,7 @@ const { auth, authPool } = await import('../../../dist/shared/auth.js');
 const { orm } = await import('../../../dist/shared/orm.js');
 const { Doctor } = await import('../../../dist/recursos/doctor/doctor.entidad.js');
 const { Usuario } = await import('../../../dist/recursos/usuarios/usuario.entidad.js');
+const { Especialidad } = await import('../../../dist/recursos/especialidad/especialidad.entidad.js');
 const { Agenda } = await import('../../../dist/recursos/agenda/agenda.entidad.js');
 const { Turno } = await import('../../../dist/recursos/turno/turno.entidad.js');
 const { NotificacionTurno } = await import('../../../dist/recursos/turno/notificacionTurno.entidad.js');
@@ -18,6 +19,7 @@ const cookies: string[] = [];
 const fecha = '2030-11-04'; // lunes
 const bloque = { diaSemana: 1, horaInicio: '09:00', horaFin: '12:00', duracionTurnoMinutos: 30, terminaDiaSiguiente: false };
 let turnoId: number;
+let especialidadId: number;
 beforeAll(async () => {
   for (let i = 0; i < correos.length; i++) {
     await auth.api.createUser({ body: { email: correos[i], password: 'Test-12345678', name: 'Calendario', role: i === 0 ? 'admin' : i === 1 ? 'doctor' : 'paciente', data: { apellido: 'Test', dni: `CAL${sufijo}${i}` } } });
@@ -26,7 +28,10 @@ beforeAll(async () => {
   }
   const em = orm.em.fork();
   const usuario = await em.findOneOrFail(Usuario, { email: correos[1] });
-  em.create(Doctor, { matricula, usuario, activo: true }); await em.flush();
+  const especialidad = em.create(Especialidad, { descripcionEsp: `Calendario ${sufijo}` });
+  em.create(Doctor, { matricula, usuario, activo: true, especialidades: [especialidad] });
+  await em.flush();
+  especialidadId = especialidad.idEspecialidad;
 });
 afterAll(async () => {
   const em = orm.em.fork();
@@ -34,6 +39,7 @@ afterAll(async () => {
   await em.nativeDelete(Turno, { doctor: matricula });
   await em.nativeDelete(Agenda, { doctor: matricula });
   await em.nativeDelete(Doctor, { matricula });
+  await em.nativeDelete(Especialidad, { idEspecialidad: especialidadId });
   const usuarios = await em.find(Usuario, { email: { $in: correos } });
   for (const u of usuarios) {
     await authPool.execute('DELETE FROM auth_session WHERE userId = ?', [u.authUserId]);
@@ -53,7 +59,7 @@ describe('Calendario: reservas, reemplazo y baja', () => {
     expect((await guardar(0, [bloque], p.body.data.token)).status).toBe(200);
   });
   it('dos pacientes simultáneos producen una sola reserva', async () => {
-    const resultados = await Promise.all([2, 3].map(i => request(app).post('/api/turnos').set('Cookie', cookies[i]).send({ doctorId: matricula, fechaHoraTurno: `${fecha}T09:00:00-03:00` })));
+    const resultados = await Promise.all([2, 3].map(i => request(app).post('/api/turnos').set('Cookie', cookies[i]).send({ doctorId: matricula, especialidadId, fechaHoraTurno: `${fecha}T09:00:00-03:00` })));
     expect(resultados.map(r => r.status).sort()).toEqual([201, 409]);
     const creado = resultados.find(r => r.status === 201)!;
     turnoId = creado.body.data.id;
@@ -91,6 +97,6 @@ describe('Calendario: reservas, reemplazo y baja', () => {
     const turno = await orm.em.fork().findOneOrFail(Turno, { id: turnoId });
     expect(turno.estado).toBe('cancelado'); expect(turno.motivoCancelacion).toBe('Baja del profesional');
     expect(await orm.em.fork().count(NotificacionTurno, { turno: turnoId, tipo: 'cancelado' })).toBe(1);
-    expect((await request(app).post('/api/turnos').set('Cookie', cookies[2]).send({ doctorId: matricula, fechaHoraTurno: `${fecha}T22:00:00-03:00` })).status).toBe(404);
+    expect((await request(app).post('/api/turnos').set('Cookie', cookies[2]).send({ doctorId: matricula, especialidadId, fechaHoraTurno: `${fecha}T22:00:00-03:00` })).status).toBe(404);
   });
 });

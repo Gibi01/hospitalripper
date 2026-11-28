@@ -6,6 +6,7 @@ const navegar = vi.fn();
 vi.mock('react-router-dom', () => ({ useNavigate: () => navegar }));
 const props = {
   doctor: { matricula: 1, nombre: 'Ana', apellido: 'Test', especialidades: [{ idEspecialidad: 1, descripcionEsp: 'Clínica médica' }] },
+  especialidadId: 1,
   horario: '2026-10-13T13:00:00Z', obrasSociales: [{ id: 2, nombre: 'OSDE' }], obraSocialId: 2,
   cargandoObrasSociales: false, reservando: false, confirmado: false, error: null,
   onObraSocial: vi.fn(), onConfirmar: vi.fn(), onCancelar: vi.fn(),
@@ -55,4 +56,16 @@ it('permite avanzar inmediatamente y limpia el temporizador al salir', () => {
   unmount();
   act(() => { vi.advanceTimersByTime(2000); });
   expect(navegar).toHaveBeenCalledTimes(1);
+});
+
+it('exige elegir especialidad cuando el médico atiende más de una', () => {
+  const onEspecialidad = vi.fn();
+  const doctor = { ...props.doctor, especialidades: [...props.doctor.especialidades, { idEspecialidad: 2, descripcionEsp: 'Cardiología' }] };
+  const { rerender } = render(<ConfirmacionTurno {...props} doctor={doctor} especialidadId="" onEspecialidad={onEspecialidad} />);
+  expect(screen.getByRole('button', { name: 'Confirmar' })).toBeDisabled();
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Especialidad' }));
+  fireEvent.click(screen.getByRole('option', { name: 'Cardiología' }));
+  expect(onEspecialidad).toHaveBeenCalledWith(2);
+  rerender(<ConfirmacionTurno {...props} doctor={doctor} especialidadId={2} onEspecialidad={onEspecialidad} />);
+  expect(screen.getByRole('button', { name: 'Confirmar' })).toBeEnabled();
 });

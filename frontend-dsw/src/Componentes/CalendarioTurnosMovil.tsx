@@ -90,7 +90,7 @@ export default function CalendarioTurnosMovil({ turnos, medico, onRango, onSelec
               {diaArgentina(fin) > diaArgentina(inicio) && t.duracionTurnoMinutos && <Typography variant="body2" color="text.secondary">Finaliza el {formatoDia.format(fin)}</Typography>}
               {!t.duracionTurnoMinutos && <Typography variant="body2" color="text.secondary">Duración por verificar</Typography>}
               <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{nombre}</Typography>
-              <Typography color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{t.doctor.especialidades?.map(e => e.descripcionEsp).join(' · ')}</Typography>
+              <Typography color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{t.especialidad ?? 'Especialidad sin registro'}</Typography>
               <Box sx={{ mt: 1.5, border: 1, borderColor: 'primary.main', borderRadius: 1, textAlign: 'center', py: 1, color: 'primary.main', fontWeight: 600 }}>Ver detalle</Box>
             </CardActionArea>
           </Paper>;

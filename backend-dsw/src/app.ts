@@ -8,6 +8,7 @@ import { config } from './shared/config.js';
 import { manejadorErrores, rutaNoEncontrada } from './shared/manejadorErrores.js';
 
 import { toNodeHandler } from 'better-auth/node';
+import { ConflictError } from './shared/errores.js';
 import { auth } from './shared/auth.js';
 import usuarioRouter from './recursos/usuarios/usuario.rutas.js';
 import doctorRouter from './recursos/doctor/doctor.rutas.js';
@@ -34,6 +35,9 @@ app.use((req, res, next) => {
     res.once('finish', () => { void despacharNotificacionesTurnos(); });
   }
   next();
+});
+app.post(['/api/auth/admin/remove-user', '/api/auth/admin/ban-user'], (_req, _res, next) => {
+  next(new ConflictError('Usá la baja administrativa de usuarios'));
 });
 app.all('/api/auth/*splat', toNodeHandler(auth));
 // subimos el limite de 100kb a 5mb porque la foto de perfil viaja en base64 en el body

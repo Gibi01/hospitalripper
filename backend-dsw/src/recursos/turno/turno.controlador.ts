@@ -1,26 +1,24 @@
 import { Request, Response, NextFunction } from 'express';
-import { LockMode, type EntityManager } from '@mikro-orm/core';
+import { LockMode } from '@mikro-orm/core';
 import { Turno } from './turno.entidad.js';
-import { Doctor } from '../doctor/doctor.entidad.js';
 import { resolverDoctorDelUsuario } from '../doctor/doctor.controlador.js';
-import { Especialidad } from '../especialidad/especialidad.entidad.js';
 import { Usuario } from '../usuarios/usuario.entidad.js';
-import { Agenda } from '../agenda/agenda.entidad.js';
-import { ObraSocial } from '../obraSocial/obraSocial.entidad.js';
 import { MotivoCancelacion } from '../motivoCancelacion/motivoCancelacion.entidad.js';
 import { orm } from '../../shared/orm.js';
 import { limpiarInput, validarCamposRequeridos, parsearIdNumerico } from '../../shared/validacion.js';
 import { BadRequestError, ForbiddenError, ConflictError, NotFoundError } from '../../shared/errores.js';
 import { encolarNotificacion } from './notificacionTurno.servicio.js';
 
-import { bloquearDoctor, recuperarDuraciones } from '../agenda/agenda.servicio.js';
-import { generarIntervalos, fechaLocal, seSuperponen, MINUTO } from '../agenda/horarios.js';
+import { bloquearDoctor } from '../agenda/agenda.servicio.js';
+import { serializarDoctorPublico } from './serializarDoctorPublico.js';
+import { validarFechaTurno } from './validarFechaTurno.js';
+import { reservarTurno } from './reserva/reservarTurno.js';
 const em = orm.em;
 
 const MINUTOS_CORTESIA_ASISTENCIA = 15;
 
-const CAMPOS_CREACION = ['doctorId', 'fechaHoraTurno', 'obraSocialId'];
-const CAMPOS_REQUERIDOS_CREACION = ['doctorId', 'fechaHoraTurno'];
+const CAMPOS_CREACION = ['doctorId', 'fechaHoraTurno', 'obraSocialId', 'especialidadId'];
+const CAMPOS_REQUERIDOS_CREACION = ['doctorId', 'fechaHoraTurno', 'especialidadId'];
 
 // cancelar un turno no exige nada: tanto el texto libre como el motivo preestablecido
 // (motivoCancelacionPreestablecidoId) son opcionales
@@ -41,33 +39,10 @@ function sanitizeCancelacionInput(req: Request, res: Response, next: NextFunctio
   next();
 }
 
-function validarFecha(fecha: unknown): string {
-  if (typeof fecha !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
-    throw new BadRequestError('El parámetro fecha es obligatorio, formato YYYY-MM-DD');
-  }
-  return fecha;
-}
-
 function rangoDelDia(fecha: string): { inicio: Date; fin: Date } {
   return {
     inicio: new Date(`${fecha}T00:00:00-03:00`),
     fin: new Date(`${fecha}T23:59:59.999-03:00`),
-  };
-}
-
-// datos publicos del doctor que se embeben en un turno
-function doctorPublico(doctor: Doctor) {
-  const usuario = doctor.usuario;
-  const especialidades = doctor.especialidades?.isInitialized() ? doctor.especialidades.getItems() : [];
-  return {
-    matricula: doctor.matricula,
-    nombre: usuario?.nombre,
-    apellido: usuario?.apellido,
-    foto: usuario?.foto ?? null,
-    especialidades: especialidades.map((e) => ({
-      idEspecialidad: e.idEspecialidad,
-      descripcionEsp: e.descripcionEsp,
-    })),
   };
 }
 
@@ -89,7 +64,8 @@ function serializarTurno(turno: Turno) {
   return {
     id: turno.id,
     usuarioId: typeof turno.usuario === 'object' ? turno.usuario.id : turno.usuario,
-    doctor: doctorPublico(turno.doctor),
+    doctor: serializarDoctorPublico(turno.doctor),
+    especialidad: turno.especialidad ?? null,
     obraSocial: turno.obraSocial ? { id: turno.obraSocial.id, nombre: turno.obraSocial.nombre } : null,
     fechaHoraEmision: turno.fechaHoraEmision,
     fechaHoraTurno: turno.fechaHoraTurno,
@@ -139,169 +115,27 @@ function iniciarTareaNoAsistidos(): void {
   }, 5 * 60 * 1000);
 }
 
-// genera los horarios del doctor para una fecha en base a su Agenda real (los bloques
-// semanales que carga el admin/doctor), no una franja fija. si no hay bloque ese dia de la
-// semana, no hay horarios ese dia. Solo se ofrecen horarios presentes o futuros.
-async function generarSlotsDelDia(doctor: Doctor, fecha: string, manager: EntityManager = em): Promise<Date[]> {
-  const bloques = await manager.find(Agenda, { doctor });
-  const slots = generarIntervalos(bloques, fecha).filter(s => +s.inicio >= Date.now());
-  const inicio = new Date(fecha + 'T00:00:00-03:00');
-  const fin = new Date(+inicio + 2 * 1440 * MINUTO);
-  const turnos = await manager.find(Turno, { doctor, estado: { $in: ['pendiente', 'asistido'] },
-    fechaHoraTurno: { $gte: new Date(+inicio - 1440 * MINUTO), $lt: fin } }, { refresh: true });
-  return slots.filter(s => !turnos.some(t => {
-    // Un histórico ambiguo bloquea conservadoramente hasta que se revise su duración.
-    const finTurno = +t.fechaHoraTurno + (t.duracionTurnoMinutos ?? 1440) * MINUTO;
-    return seSuperponen(+s.inicio, +s.fin, +t.fechaHoraTurno, finTurno);
-  })).map(s => s.inicio);
-}
-
-// GET /api/turnos/disponibilidad?doctorId=&fecha=YYYY-MM-DD
-async function disponibilidadDoctor(req: Request, res: Response) {
-  const matricula = parsearIdNumerico(req.query.doctorId as string);
-  const fecha = validarFecha(req.query.fecha);
-  const doctor = await em.findOneOrFail(Doctor, { matricula });
-  if (!doctor.activo) {
-    throw new NotFoundError('Doctor no encontrado');
-  }
-
-  const slotsBase = await generarSlotsDelDia(doctor, fecha);
-  const disponibles = slotsBase;
-
-  res.status(200).json({ message: 'horarios disponibles', data: disponibles });
-}
-
-// GET /api/turnos/disponibilidad-especialidad?especialidadId=&fecha=YYYY-MM-DD
-// lista los horarios libres de esa especialidad con los doctores que atienden en cada uno.
-// aca primero se elige el horario y despues el doctor
-async function disponibilidadEspecialidad(req: Request, res: Response) {
-  const idEspecialidad = parsearIdNumerico(req.query.especialidadId as string);
-  const fecha = validarFecha(req.query.fecha);
-  const especialidad = await em.findOneOrFail(
-    Especialidad,
-    { idEspecialidad },
-    { populate: ['doctores', 'doctores.usuario', 'doctores.especialidades'] }
-  );
-
-  const disponibles: { fechaHoraTurno: Date; doctor: ReturnType<typeof doctorPublico> }[] = [];
-
-  for (const doctor of especialidad.doctores) {
-    if (!doctor.activo) continue; // si esta dado de baja no se ofrece
-    const slotsBase = await generarSlotsDelDia(doctor, fecha);
-    for (const slot of slotsBase) {
-      {
-        disponibles.push({ fechaHoraTurno: slot, doctor: doctorPublico(doctor) });
-      }
-    }
-  }
-
-  disponibles.sort((a, b) => a.fechaHoraTurno.getTime() - b.fechaHoraTurno.getTime());
-
-  res.status(200).json({ message: 'turnos disponibles para la especialidad', data: disponibles });
-}
-
-function diasDelMes(anio: number, mes: number): string[] {
-  const cantidadDias = new Date(anio, mes, 0).getDate();
-  const dias: string[] = [];
-  for (let dia = 1; dia <= cantidadDias; dia++) {
-    dias.push(`${anio}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`);
-  }
-  return dias;
-}
-
-function validarAnioMes(anio: unknown, mes: unknown): { anio: number; mes: number } {
-  const anioNum = Number(anio);
-  const mesNum = Number(mes);
-  if (!Number.isInteger(anioNum) || !Number.isInteger(mesNum) || mesNum < 1 || mesNum > 12) {
-    throw new BadRequestError('anio y mes son obligatorios (mes entre 1 y 12)');
-  }
-  return { anio: anioNum, mes: mesNum };
-}
-
-// GET /api/turnos/disponibilidad-mes?doctorId=&anio=&mes=
-// para pintar el calendario: que dias del mes tienen al menos un horario libre con ese doctor
-async function disponibilidadMesDoctor(req: Request, res: Response) {
-  const matricula = parsearIdNumerico(req.query.doctorId as string);
-  const { anio, mes } = validarAnioMes(req.query.anio, req.query.mes);
-  const doctor = await em.findOneOrFail(Doctor, { matricula });
-  if (!doctor.activo) {
-    throw new NotFoundError('Doctor no encontrado');
-  }
-
-  const fechasConDisponibilidad: string[] = [];
-  for (const fecha of diasDelMes(anio, mes)) {
-    const slotsBase = await generarSlotsDelDia(doctor, fecha);
-    if (slotsBase.length > 0) {
-      fechasConDisponibilidad.push(fecha);
-    }
-  }
-
-  res.status(200).json({ message: 'fechas con disponibilidad', data: fechasConDisponibilidad });
-}
-
-// GET /api/turnos/disponibilidad-mes-especialidad?especialidadId=&anio=&mes=
-// mismo criterio que arriba pero mirando todos los doctores activos de la especialidad
-async function disponibilidadMesEspecialidad(req: Request, res: Response) {
-  const idEspecialidad = parsearIdNumerico(req.query.especialidadId as string);
-  const { anio, mes } = validarAnioMes(req.query.anio, req.query.mes);
-  const especialidad = await em.findOneOrFail(Especialidad, { idEspecialidad }, { populate: ['doctores'] });
-  const doctoresActivos = especialidad.doctores.getItems().filter((d) => d.activo);
-
-  const fechasConDisponibilidad: string[] = [];
-  for (const fecha of diasDelMes(anio, mes)) {
-    let hayDisponibilidad = false;
-    for (const doctor of doctoresActivos) {
-      const slotsBase = await generarSlotsDelDia(doctor, fecha);
-      if (slotsBase.length > 0) {
-        hayDisponibilidad = true;
-        break;
-      }
-    }
-    if (hayDisponibilidad) {
-      fechasConDisponibilidad.push(fecha);
-    }
-  }
-
-  res.status(200).json({ message: 'fechas con disponibilidad', data: fechasConDisponibilidad });
-}
-
 // POST /api/turnos, el usuario logueado reserva un turno con un doctor en un horario puntual
-async function add(req: Request, res: Response) {
-  const { doctorId, fechaHoraTurno, obraSocialId } = req.body.sanitizedInput as {
-    doctorId: unknown;
-    fechaHoraTurno: unknown;
-    obraSocialId: unknown;
-  };
+function leerDatosReserva(input: Record<string, unknown>) {
+  const matricula = parsearIdNumerico(String(input.doctorId));
+  const especialidadId = parsearIdNumerico(String(input.especialidadId));
+  const fechaHoraTurno = new Date(input.fechaHoraTurno as string);
 
-  const matricula = parsearIdNumerico(String(doctorId));
-  const fecha = new Date(fechaHoraTurno as string);
-  if (Number.isNaN(fecha.getTime())) {
+  if (Number.isNaN(fechaHoraTurno.getTime())) {
     throw new BadRequestError('fechaHoraTurno inválida');
   }
-  if (fecha.getTime() < Date.now()) {
-    throw new BadRequestError('No se puede reservar un turno en el pasado');
-  }
 
-  const resultado = await orm.em.fork().transactional(async tx => {
-    const doctor = await bloquearDoctor(tx, matricula);
-    if (!doctor.activo) throw new NotFoundError('Doctor no encontrado');
-    await tx.populate(doctor, ['usuario', 'especialidades']);
-    if (doctor.usuario.id === req.usuario!.id) throw new ForbiddenError('No podés reservar un turno con vos mismo');
-    await recuperarDuraciones(tx, doctor);
-    await tx.flush();
-    const bloques = await tx.find(Agenda, { doctor });
-    const slot = generarIntervalos(bloques, fechaLocal(fecha)).find(s => +s.inicio === +fecha);
-    if (!slot) throw new BadRequestError('Ese horario no corresponde a la agenda del doctor');
-    const disponibles = await generarSlotsDelDia(doctor, fechaLocal(fecha), tx);
-    if (!disponibles.some(s => +s === +fecha)) throw new ConflictError('Ese horario acaba de reservarse o ya no está disponible');
-    const usuario = await tx.findOneOrFail(Usuario, { id: req.usuario!.id });
-    const obraSocial = obraSocialId == null ? undefined : await tx.findOneOrFail(ObraSocial, { id: parsearIdNumerico(String(obraSocialId)) });
-    const turno = tx.create(Turno, { usuario, doctor, obraSocial, fechaHoraEmision: new Date(), fechaHoraTurno: fecha,
-      duracionTurnoMinutos: slot.duracion, estado: 'pendiente' });
-    await tx.flush();
-    return serializarTurno(turno);
+  return { matricula, especialidadId, fechaHoraTurno, obraSocialId: input.obraSocialId };
+}
+
+async function crearReserva(req: Request, res: Response) {
+  const datosReserva = leerDatosReserva(req.body.sanitizedInput);
+  const turno = await reservarTurno({ ...datosReserva, pacienteId: req.usuario!.id });
+
+  res.status(201).json({
+    message: 'turno reservado',
+    data: serializarTurno(turno),
   });
-  res.status(201).json({ message: 'turno reservado', data: resultado });
 }
 
 function aplicarRango(req: Request, filtro: Record<string, unknown>) {
@@ -320,7 +154,7 @@ async function misTurnos(req: Request, res: Response) {
   aplicarRango(req, filtro);
 
   if (req.query.fecha) {
-    const fecha = validarFecha(req.query.fecha);
+    const fecha = validarFechaTurno(req.query.fecha);
     const { inicio, fin } = rangoDelDia(fecha);
     filtro.fechaHoraTurno = { $gte: inicio, $lte: fin };
   }
@@ -328,7 +162,7 @@ async function misTurnos(req: Request, res: Response) {
     filtro.doctor = parsearIdNumerico(req.query.doctorId as string);
   }
   if (req.query.especialidadId) {
-    filtro.doctor = { especialidades: parsearIdNumerico(req.query.especialidadId as string) };
+    filtro.especialidadId = parsearIdNumerico(req.query.especialidadId as string);
   }
 
   const turnos = await em.find(Turno, filtro, {
@@ -456,43 +290,16 @@ async function marcarAsistido(req: Request, res: Response) {
   res.status(200).json({ data });
 }
 
-// PATCH /api/turnos/:id/no-asistio, el doctor marca a mano que el paciente no se presento
-async function marcarNoAsistido(req: Request, res: Response) {
-  const id = parsearIdNumerico(req.params.id);
-  const data = await orm.em.fork().transactional(async tx => {
-    const referencia = await tx.findOneOrFail(Turno, { id });
-    await bloquearDoctor(tx, referencia.doctor.matricula);
-    const turno = await tx.findOneOrFail(Turno, { id }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true, populate: ['doctor', 'doctor.usuario', 'doctor.especialidades', 'usuario'] });
-    await verificarDoctorDelTurno(req, turno);
-
-    if (turno.estado !== 'pendiente') {
-      throw new ConflictError('Solo se puede marcar como no asistido un turno pendiente');
-    }
-
-    if (turno.fechaHoraTurno > new Date()) throw new ConflictError('No se puede marcar inasistencia antes del turno');
-    turno.estado = 'no_asistido';
-    encolarNotificacion(tx, turno, 'no_asistido');
-    await tx.flush();
-    return serializarTurnoParaDoctor(turno);
-  });
-  res.status(200).json({ data });
-}
-
 export {
   sanitizeTurnoInput,
   validarTurnoCreacion,
   sanitizeCancelacionInput,
-  disponibilidadDoctor,
-  disponibilidadEspecialidad,
-  disponibilidadMesDoctor,
-  disponibilidadMesEspecialidad,
-  add,
+  crearReserva,
   misTurnos,
   turnosQueAtiendo,
   findOne,
   cancelar,
   marcarAsistido,
-  marcarNoAsistido,
   marcarNoAsistidosVencidos,
   iniciarTareaNoAsistidos,
 };

@@ -3,7 +3,8 @@ import { Link as RouterLink, useLocation, useParams, useSearchParams } from 'rea
 import { Alert, Box, Button, Chip, Container, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, MenuItem, Paper, Stack, Tab, Tabs, Table, TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import EncabezadoPagina from '../Componentes/EncabezadoPagina';
 import CalendarioTurnosReservados from '../Componentes/CalendarioTurnosReservados';
-import { getPerfilAdmin, getHistorialAdmin, type UsuarioDetalleAdmin } from '../Servicios/usuariosService';
+import { useAuth } from '../Contextos/AuthContext';
+import { darDeBajaUsuario, getPerfilAdmin, getHistorialAdmin, type UsuarioDetalleAdmin } from '../Servicios/usuariosService';
 import { estadosTurno, type TurnoParaDoctor } from '../Tipos/dominio';
 
 const roles: Record<string, string> = { doctor: 'Médico', paciente: 'Paciente', admin: 'Administrador' };
@@ -15,6 +16,10 @@ export default function AdminUsuarioDetalle() {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') === 'turnos' ? 'turnos' : 'perfil';
+  const { usuario: administrador } = useAuth();
+  const [confirmarBaja, setConfirmarBaja] = useState(false);
+  const [procesandoBaja, setProcesandoBaja] = useState(false);
+  const [errorBaja, setErrorBaja] = useState('');
   const [usuario, setUsuario] = useState<UsuarioDetalleAdmin | null>(null);
   const [error, setError] = useState('');
   const [intento, setIntento] = useState(0);
@@ -25,6 +30,20 @@ export default function AdminUsuarioDetalle() {
     return () => { vigente = false; };
   }, [id, intento]);
   const cambiarTab = (valor: string) => setParams({ tab: valor }, { replace: true, state: location.state });
+  const darDeBaja = async () => {
+    if (!usuario || procesandoBaja) return;
+    setProcesandoBaja(true);
+    setErrorBaja('');
+    try {
+      await darDeBajaUsuario(usuario.id);
+      setConfirmarBaja(false);
+      setIntento(i => i + 1);
+    } catch (e) {
+      setErrorBaja(e instanceof Error ? e.message : 'No se pudo dar de baja al usuario');
+    } finally {
+      setProcesandoBaja(false);
+    }
+  };
   return <Container maxWidth="lg" sx={{ py: 3 }}>
     <Button component={RouterLink} to={`/admin/usuarios${retorno}`} sx={{ mb: 2 }}>← Volver a usuarios</Button>
     {error ? <Alert severity="error" action={<Button onClick={() => { setError(''); setIntento(i => i + 1); }}>Reintentar</Button>}>{error}</Alert>
@@ -39,9 +58,25 @@ export default function AdminUsuarioDetalle() {
             {Object.entries({ DNI: usuario.dni, Email: usuario.email, Teléfono: usuario.telefonoCelular, Dirección: usuario.direccion, 'Fecha de alta': usuario.fechaAlta ? fecha(usuario.fechaAlta) : null,
               ...(usuario.doctor ? { Matrícula: String(usuario.doctor.matricula), Especialidades: usuario.doctor.especialidades.map(e => e.descripcionEsp).join(', ') } : {}) }).map(([label, valor]) => <Box key={label} sx={{ borderBottom: 1, borderColor: 'divider', pb: 2 }}><Typography component="dt" color="text.secondary">{label}</Typography><Typography component="dd" sx={{ m: 0, overflowWrap: 'anywhere' }}>{valor || 'Sin registro'}</Typography></Box>)}
           </Box>
-          <Button variant="outlined" sx={{ mt: 3 }} onClick={() => cambiarTab('turnos')}>Ver historial de turnos</Button>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mt: 3 }}>
+            <Button variant="outlined" onClick={() => cambiarTab('turnos')}>Ver historial de turnos</Button>
+            {usuario.id !== administrador?.id && (!usuario.cuentaBloqueada || usuario.doctor?.activo) &&
+              <Button color="error" variant="outlined" onClick={() => { setErrorBaja(''); setConfirmarBaja(true); }}>Dar de baja usuario</Button>}
+          </Stack>
         </Paper> : <Historial key={usuario.id} usuario={usuario} />}
       </>}
+    <Dialog open={confirmarBaja} onClose={() => { if (!procesandoBaja) setConfirmarBaja(false); }}>
+      <DialogTitle>Dar de baja usuario</DialogTitle>
+      <DialogContent>
+        <Typography>Se bloqueará el acceso de {usuario?.nombre} {usuario?.apellido}. Se conservará su historial.</Typography>
+        {usuario?.doctor?.activo && <Typography sx={{ mt: 1 }}>También se retirará al profesional de la disponibilidad y se cancelarán sus turnos futuros pendientes.</Typography>}
+        {errorBaja && <Alert severity="error" sx={{ mt: 2 }}>{errorBaja}</Alert>}
+      </DialogContent>
+      <DialogActions>
+        <Button disabled={procesandoBaja} onClick={() => setConfirmarBaja(false)}>Volver</Button>
+        <Button color="error" disabled={procesandoBaja} onClick={darDeBaja}>Confirmar baja</Button>
+      </DialogActions>
+    </Dialog>
   </Container>;
 }
 
@@ -90,14 +125,15 @@ function Historial({ usuario }: { usuario: UsuarioDetalleAdmin }) {
     {error && <Alert severity="error" action={<Button onClick={() => { setError(''); setCargando(true); setIntento(i => i + 1); }}>Reintentar</Button>}>{error}</Alert>}
     {vista === 'calendario' ? <CalendarioTurnosReservados cargando={cargando} turnos={datos.turnos} medico={profesional} onRango={onRango} onSeleccionar={t => setSeleccionado(t as TurnoParaDoctor)} /> : <>
       <TableContainer sx={{ display: { xs: 'none', md: 'block' } }}><Table aria-label="Historial de turnos"><TableHead><TableRow>{['Fecha y hora', profesional ? 'Paciente' : 'Profesional', 'Especialidad', 'Estado', 'Acciones'].map(t => <TableCell key={t}>{t}</TableCell>)}</TableRow></TableHead>
-        <TableBody>{datos.turnos.map(t => <TableRow key={t.id}><TableCell>{fecha(t.fechaHoraTurno)}</TableCell><TableCell>{nombre(t)}</TableCell><TableCell>{t.doctor.especialidades?.map(e => e.descripcionEsp).join(', ')}</TableCell><TableCell><Chip size="small" color={color(t.estado)} label={estadosTurno[t.estado]} /></TableCell><TableCell><Button onClick={() => setSeleccionado(t)}>Ver detalle</Button></TableCell></TableRow>)}</TableBody></Table></TableContainer>
-      <Stack spacing={2} sx={{ display: { xs: 'flex', md: 'none' }, mt: 2 }}>{datos.turnos.map(t => <Paper variant="outlined" key={t.id} sx={{ p: 2 }}><Typography sx={{ fontWeight: 700 }}>{fecha(t.fechaHoraTurno)}</Typography><Chip sx={{ my: 1 }} size="small" color={color(t.estado)} label={estadosTurno[t.estado]} /><Typography>{nombre(t)}</Typography><Typography color="text.secondary">{t.doctor.especialidades?.map(e => e.descripcionEsp).join(', ')}</Typography><Button fullWidth variant="outlined" sx={{ mt: 1 }} onClick={() => setSeleccionado(t)}>Ver detalle</Button></Paper>)}</Stack>
+        <TableBody>{datos.turnos.map(t => <TableRow key={t.id}><TableCell>{fecha(t.fechaHoraTurno)}</TableCell><TableCell>{nombre(t)}</TableCell><TableCell>{t.especialidad ?? 'Sin registro'}</TableCell><TableCell><Chip size="small" color={color(t.estado)} label={estadosTurno[t.estado]} /></TableCell><TableCell><Button onClick={() => setSeleccionado(t)}>Ver detalle</Button></TableCell></TableRow>)}</TableBody></Table></TableContainer>
+      <Stack spacing={2} sx={{ display: { xs: 'flex', md: 'none' }, mt: 2 }}>{datos.turnos.map(t => <Paper variant="outlined" key={t.id} sx={{ p: 2 }}><Typography sx={{ fontWeight: 700 }}>{fecha(t.fechaHoraTurno)}</Typography><Chip sx={{ my: 1 }} size="small" color={color(t.estado)} label={estadosTurno[t.estado]} /><Typography>{nombre(t)}</Typography><Typography color="text.secondary">{t.especialidad ?? 'Sin registro'}</Typography><Button fullWidth variant="outlined" sx={{ mt: 1 }} onClick={() => setSeleccionado(t)}>Ver detalle</Button></Paper>)}</Stack>
       <TablePagination component="div" count={datos.total} page={pagina} rowsPerPage={10} rowsPerPageOptions={[]} onPageChange={(_, p) => { setPagina(p); setCargando(true); }} labelDisplayedRows={({ from, to, count }) => `${from}–${to} de ${count}`} getItemAriaLabel={t => t === 'next' ? 'Página siguiente' : 'Página anterior'} />
     </>}
     {!cargando && !error && !datos.turnos.length && <Alert severity="info">No hay turnos para los filtros seleccionados.</Alert>}
     <Typography variant="caption" color="text.secondary">Horarios de Argentina · Consulta de solo lectura</Typography>
     <Dialog open={!!seleccionado} onClose={() => setSeleccionado(null)} fullWidth maxWidth="sm"><DialogTitle>Detalle del turno</DialogTitle><DialogContent>{seleccionado && <Stack spacing={2} sx={{ pt: 1 }}>
       <Typography>Fecha y hora: {fecha(seleccionado.fechaHoraTurno)}</Typography><Typography>Paciente: {seleccionado.paciente.nombre} {seleccionado.paciente.apellido}</Typography><Typography>Profesional: {seleccionado.doctor.nombre} {seleccionado.doctor.apellido}</Typography>
+      <Typography>Especialidad: {seleccionado.especialidad ?? 'Sin registro'}</Typography>
       <Typography>Duración: {seleccionado.duracionTurnoMinutos ? `${seleccionado.duracionTurnoMinutos} minutos` : 'Sin registro'}</Typography><Typography>Obra social: {seleccionado.obraSocial?.nombre ?? 'Sin obra social'}</Typography>
       <Typography>Estado: {estadosTurno[seleccionado.estado]}</Typography><Typography>Fecha y hora de reserva: {fecha(seleccionado.fechaHoraEmision)}</Typography>
       {seleccionado.fechaHoraCancelacion && <Typography>Cancelado: {fecha(seleccionado.fechaHoraCancelacion)}</Typography>}

@@ -28,12 +28,12 @@ import type { ObraSocial, SlotEspecialidad } from "../Tipos/dominio";
 import {
   getDisponibilidadEspecialidad,
   getDisponibilidadMesEspecialidad,
-  reservarTurno,
 } from "../Servicios/turnosService";
 import { getObrasSociales } from "../Servicios/obraSocialService";
 import { useAuth } from "../Contextos/AuthContext";
 import { formatearFechaHora } from "../Servicios/formatoFechaHora";
 import ConfirmacionTurno from "../Componentes/ConfirmacionTurno";
+import { useConfirmarReserva } from "../turnos/reserva/useConfirmarReserva";
 import CalendarioTurnos from "../Componentes/CalendarioTurnos";
 import { guardarReservaPendiente, leerReservaPendiente, borrarReservaPendiente } from '../Servicios/reservaPendiente';
 
@@ -62,9 +62,13 @@ export default function EspecialidadTurnos() {
 
   const [horarioElegido, setHorarioElegido] = useState<string | null>(null);
   const [doctorElegido, setDoctorElegido] = useState<SlotEspecialidad["doctor"] | null>(null);
-  const [reservando, setReservando] = useState(false);
-  const [confirmado, setConfirmado] = useState(false);
-  const [errorReserva, setErrorReserva] = useState<string | null>(null);
+  const {
+    confirmarReserva,
+    confirmado,
+    errorReserva,
+    limpiarErrorReserva,
+    reservando,
+  } = useConfirmarReserva();
 
   useEffect(() => {
     if (!idEspecialidad) return;
@@ -128,7 +132,7 @@ export default function EspecialidadTurnos() {
     borrarReservaPendiente();
     setHorarioElegido(horario);
     setDoctorElegido(null);
-    setErrorReserva(null);
+    limpiarErrorReserva();
   };
 
   const elegirDoctor = (doctor: SlotEspecialidad["doctor"]) => {
@@ -141,39 +145,45 @@ export default function EspecialidadTurnos() {
       return;
     }
     setDoctorElegido(doctor);
-    setErrorReserva(null);
+    limpiarErrorReserva();
     setObraSocialId("");
   };
 
-  const confirmarReserva = async () => {
-    if (!horarioElegido || !doctorElegido || obraSocialId === "" || reservando || confirmado) return;
-    guardarReservaPendiente({ ruta: location.pathname, fecha, doctorId: doctorElegido.matricula, horario: horarioElegido, obraSocialId });
-    setReservando(true);
-    setErrorReserva(null);
-    try {
-      await reservarTurno(
-        doctorElegido.matricula,
-        horarioElegido,
-        obraSocialId === "sin-obra-social" ? null : obraSocialId
-      );
-      borrarReservaPendiente();
-      setConfirmado(true);
-    } catch (err) {
-      setErrorReserva(err instanceof Error ? err.message : "No se pudo reservar el turno.");
-      const disponibles = await getDisponibilidadEspecialidad(idEspecialidad, fecha).catch(() => null);
-      if (disponibles) {
-        setSlots(disponibles);
-        if (!disponibles.some(s => s.fechaHoraTurno === horarioElegido && s.doctor.matricula === doctorElegido.matricula)) {
-          setDoctorElegido(null);
-          setHorarioElegido(null);
-          borrarReservaPendiente();
-          setError('El horario que elegiste ya no está disponible. Elegí otro horario.');
-        }
-      }
-    } finally {
-      setReservando(false);
+  async function actualizarDisponibilidadTrasError(horario: string, doctorId: number) {
+    const horariosDisponibles = await getDisponibilidadEspecialidad(idEspecialidad, fecha).catch(() => null);
+    if (!horariosDisponibles) {
+      return;
     }
-  };
+
+    setSlots(horariosDisponibles);
+    if (!horariosDisponibles.some(
+      (slot) => slot.fechaHoraTurno === horario && slot.doctor.matricula === doctorId,
+    )) {
+      setDoctorElegido(null);
+      setHorarioElegido(null);
+      borrarReservaPendiente();
+      setError("El horario que elegiste ya no está disponible. Elegí otro horario.");
+    }
+  }
+
+  function confirmarTurnoSeleccionado() {
+    if (!horarioElegido || !doctorElegido || obraSocialId === "") {
+      return;
+    }
+
+    const doctorId = doctorElegido.matricula;
+    return confirmarReserva(
+      {
+        ruta: location.pathname,
+        fecha,
+        doctorId,
+        horario: horarioElegido,
+        obraSocialId,
+        especialidadId: idEspecialidad,
+      },
+      () => actualizarDisponibilidadTrasError(horarioElegido, doctorId),
+    );
+  }
 
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
@@ -257,13 +267,13 @@ export default function EspecialidadTurnos() {
       </Paper>
 
       {doctorElegido && horarioElegido && <ConfirmacionTurno
-        doctor={doctorElegido} horario={horarioElegido} obrasSociales={obrasSociales} obraSocialId={obraSocialId}
+        doctor={doctorElegido} especialidadId={idEspecialidad} horario={horarioElegido} obrasSociales={obrasSociales} obraSocialId={obraSocialId}
         cargandoObrasSociales={cargandoObrasSociales} reservando={reservando} confirmado={confirmado} error={errorReserva}
         onObraSocial={(seleccion) => {
           setObraSocialId(seleccion);
           guardarReservaPendiente({ ruta: location.pathname, fecha, doctorId: doctorElegido.matricula, horario: horarioElegido, obraSocialId: seleccion });
         }}
-        onConfirmar={confirmarReserva}
+        onConfirmar={confirmarTurnoSeleccionado}
         onCancelar={() => { borrarReservaPendiente(); setDoctorElegido(null); }}
       />}
     </Container>

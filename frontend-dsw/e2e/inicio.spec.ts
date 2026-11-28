@@ -20,7 +20,7 @@ for (const width of [320, 390, 1440]) {
     const imagen = page.getByRole('img', { name: 'Raiden vestido de médico atiende a un paciente en el consultorio' });
     await expect(imagen).toBeVisible();
     await expect.poll(() => imagen.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
-    await expect(page.getByRole('link', { name: /Cómo llegar/ })).toHaveAttribute('href', /query=Rostok%2C%20La%20Zona/);
+    await expect(page.getByRole('link', { name: /Cómo llegar/ })).toHaveAttribute('href', /query=Silent%20Hill%2C%20Estados%20Unidos$/);
     await page.getByRole('button', { name: /Consultar por teléfono/ }).click();
     await expect(page.getByRole('dialog')).toContainText('011-0000-0000');
     await expect(page.getByRole('dialog')).toContainText('Número ficticio');

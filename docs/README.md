@@ -15,6 +15,10 @@
 
 No se han incorporado enlaces ni resultados que no estén verificados.
 
+## Actualización de una base existente
+
+Antes de publicar la versión que guarda la especialidad del turno, aplicá [turno-especialidad.sql](../backend-dsw/sql/turno-especialidad.sql) una sola vez en la base existente, si aún no tiene esas columnas. Las instalaciones nuevas crean las columnas al preparar el esquema. Los turnos anteriores conservan la especialidad sin registro.
+
 ## Referencias de la cátedra
 
 - [Enunciado](https://github.com/utnfrrodsw/tp).

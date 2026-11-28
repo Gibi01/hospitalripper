@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 for (const especialidad of [false, true]) {
   test(`actualiza el día después de una reserva simultánea por ${especialidad ? 'especialidad' : 'doctor'}`, async ({ page }) => {
     await page.clock.setFixedTime(new Date('2030-11-03T06:00:00-03:00'));
-    const doctor = { matricula: 700001, nombre: 'Martín', apellido: 'López', especialidades: [] };
+    const doctor = { matricula: 700001, nombre: 'Martín', apellido: 'López', especialidades: [{ idEspecialidad: 1, descripcionEsp: "Clínica médica" }] };
     await page.route('**/api/auth/get-session', r => r.fulfill({ json: { user: { id: 'test', role: 'paciente' }, session: { id: 'test', userId: 'test', expiresAt: '2035-01-01' } } }));
     await page.route('**/api/usuarios/me', r => r.fulfill({ json: { data: { id: 1, nombre: 'Ana', apellido: 'Test', rol: 'paciente' } } }));
     await page.route('**/api/doctores/700001', r => r.fulfill({ json: { data: doctor } }));
@@ -35,7 +35,7 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.clock.setFixedTime(new Date('2030-11-02T12:00:00-03:00'));
     await page.route('**/api/auth/get-session', r => r.fulfill({ json: null }));
-    await page.route('**/api/doctores/700001', r => r.fulfill({ json: { data: { matricula: 700001, nombre: 'Martín', apellido: 'López', especialidades: [] } } }));
+    await page.route('**/api/doctores/700001', r => r.fulfill({ json: { data: { matricula: 700001, nombre: 'Martín', apellido: 'López', especialidades: [{ idEspecialidad: 1, descripcionEsp: "Clínica médica" }] } } }));
     await page.route('**/api/obras-sociales', r => r.fulfill({ json: { data: [] } }));
     const horarios = Array.from({ length: 72 }, (_, i) => new Date(Date.parse('2030-11-03T00:00:00-03:00') + i * 20 * 60000).toISOString());
     await page.route('**/api/turnos/disponibilidad-mes?**', r => r.fulfill({ json: { data: ['2030-11-03', '2030-11-04'] } }));

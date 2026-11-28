@@ -14,7 +14,7 @@ for (const ruta of ['/mis-turnos', '/perfil', '/mi-agenda', '/mis-turnos/atender
 
 for (const tipo of ['doctor', 'especialidad']) {
   test(`reservar por ${tipo} sin sesión redirige al registro sin crear un turno`, async ({ page }) => {
-    const doctor = { matricula: 1, nombre: 'Ana', apellido: 'Test', foto: '/avatares-doctores/mistral.png', especialidades: [] };
+    const doctor = { matricula: 1, nombre: 'Ana', apellido: 'Test', foto: '/avatares-doctores/mistral.png', especialidades: [{ idEspecialidad: 1, descripcionEsp: "Clínica médica" }] };
     const horario = new Date();
     horario.setHours(10, 0, 0, 0);
     let reservas = 0;

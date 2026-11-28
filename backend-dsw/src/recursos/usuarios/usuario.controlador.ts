@@ -1,6 +1,9 @@
 import { Request, Response, NextFunction } from 'express';
 import { fromNodeHeaders } from 'better-auth/node';
 import { splitSetCookieHeader } from 'better-auth/cookies';
+import { Doctor } from '../doctor/doctor.entidad.js';
+import { desactivarDoctor } from '../doctor/baja/desactivarDoctor.js';
+import { bloquearDoctor } from '../agenda/agenda.servicio.js';
 import { Usuario } from './usuario.entidad.js';
 import { orm } from '../../shared/orm.js';
 import { auth, authPool } from '../../shared/auth.js';
@@ -89,8 +92,16 @@ async function update(req: Request, res: Response) {
 
 async function remove(req: Request, res: Response) {
   const usuario = await em.findOneOrFail(Usuario, { id: parsearIdNumerico(req.params.id) });
-  await auth.api.removeUser({ headers: fromNodeHeaders(req.headers), body: { userId: usuario.authUserId } });
-  res.json({ message: 'usuario eliminado' });
+  if (usuario.id === req.usuario!.id) throw new ForbiddenError('No podés dar de baja tu propia cuenta');
+  await auth.api.banUser({
+    headers: fromNodeHeaders(req.headers),
+    body: { userId: usuario.authUserId, banReason: 'Baja administrativa' },
+  });
+  const doctor = await em.findOne(Doctor, { usuario });
+  if (doctor) {
+    await em.fork().transactional(async tx => desactivarDoctor(tx, await bloquearDoctor(tx, doctor.matricula)));
+  }
+  res.json({ message: 'Usuario dado de baja' });
 }
 
 export { sanitizeusuarioInput, validarUsuarioCreacion, findAll, listado, findOne, me, add, update, remove };

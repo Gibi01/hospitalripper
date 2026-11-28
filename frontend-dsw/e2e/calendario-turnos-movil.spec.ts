@@ -9,7 +9,7 @@ for (const width of [320, 390]) for (const medico of [false, true]) {
     await page.route('**/api/usuarios/me', r => r.fulfill({ json: { data: { id: 1, nombre: 'Ana', apellido: 'Test', rol } } }));
     await page.route('**/api/motivos-cancelacion', r => r.fulfill({ json: { data: [] } }));
     const base = { doctor: { matricula: 1, nombre: 'Laura María', apellido: 'Méndez Fernández', especialidades: [{ idEspecialidad: 1, descripcionEsp: 'Traumatología y ortopedia' }] },
-      paciente: { id: 2, nombre: 'María Alejandra', apellido: 'Fernández Rodríguez', dni: '12345678' }, estado: 'pendiente', obraSocial: null, fechaHoraEmision: '2026-11-01T10:00:00-03:00' };
+      especialidad: 'Traumatología y ortopedia', paciente: { id: 2, nombre: 'María Alejandra', apellido: 'Fernández Rodríguez', dni: '12345678' }, estado: 'pendiente', obraSocial: null, fechaHoraEmision: '2026-11-01T10:00:00-03:00' };
     const turnos = [
       { ...base, id: 1, fechaHoraTurno: '2026-11-04T10:00:00-03:00', duracionTurnoMinutos: 20 },
       { ...base, id: 2, fechaHoraTurno: '2026-11-06T15:00:00-03:00', duracionTurnoMinutos: 30 },

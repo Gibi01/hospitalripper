@@ -66,6 +66,7 @@ export interface PerfilUsuario {
 export type EstadoTurno = "pendiente" | "cancelado" | "asistido" | "no_asistido";
 
 export interface Turno {
+  especialidad?: string | null;
   id: number;
   usuarioId: number;
   doctor: Doctor;
