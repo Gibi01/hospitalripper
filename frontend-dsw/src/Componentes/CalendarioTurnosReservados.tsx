@@ -25,10 +25,12 @@ export default function CalendarioTurnosReservados({ turnos, medico, onRango, on
     title: `${medico ? `${(t as TurnoParaDoctor).paciente?.nombre ?? ''} ${(t as TurnoParaDoctor).paciente?.apellido ?? ''}` : `Dr./Dra. ${t.doctor.nombre} ${t.doctor.apellido}`} · ${estadosTurno[t.estado]}${!t.duracionTurnoMinutos ? ' · Duración por verificar' : ''}`,
     backgroundColor: colores[t.estado], borderColor: colores[t.estado],
   }));
-  return <Box className="calendario" aria-label={medico ? 'Calendario de turnos a atender' : 'Calendario de mis turnos'}>
+  return <Box className="calendario calendario-turnos-reservados" aria-label={medico ? 'Calendario de turnos a atender' : 'Calendario de mis turnos'}>
     <FullCalendar ref={calendario} plugins={[dayGridPlugin, timeGridPlugin, luxonPlugin]} locale={esLocale}
       timeZone="America/Argentina/Buenos_Aires" firstDay={1} initialView={movil ? 'timeGridDay' : medico ? 'timeGridWeek' : 'dayGridMonth'}
       headerToolbar={{ left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,timeGridDay' }}
+      dayHeaderFormat={{ weekday: 'long' }}
+      views={{ timeGridWeek: { dayHeaderFormat: { weekday: 'long', day: 'numeric', month: 'numeric' } } }}
       height={movil ? 620 : 740} slotMinTime="00:00:00" slotMaxTime="24:00:00" scrollTime="08:00:00" allDaySlot={false}
       editable={false} selectable={false} eventStartEditable={false} eventDurationEditable={false} eventInteractive
       slotLabelFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}

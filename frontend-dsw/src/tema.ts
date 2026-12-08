@@ -22,6 +22,7 @@ export const tema = createTheme({
   shape: { borderRadius: 10 },
   components: {
     MuiButton: { defaultProps: { disableElevation: true }, styleOverrides: { root: { minHeight: 48, borderRadius: 8 } } },
+    MuiAlert: { styleOverrides: { root: { fontSize: '1rem' } } },
     MuiIconButton: { styleOverrides: { root: { minWidth: 44, minHeight: 44 } } },
     MuiCardActionArea: { styleOverrides: { root: { minHeight: 72, '&:hover': { backgroundColor: '#FAF5E6' } } } },
     MuiDialogTitle: { styleOverrides: { root: { color: '#6F5100', fontWeight: 700 } } },

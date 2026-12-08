@@ -8,9 +8,9 @@ export interface FiltroDoctores {
   conAgenda?: boolean;
 }
 
-export async function getDoctores(filtro: FiltroDoctores = {}): Promise<Doctor[]> {
+export async function getDoctores(filtro: FiltroDoctores = {}, signal?: AbortSignal): Promise<Doctor[]> {
   const doctores = await api
-    .get<ApiResponse<Doctor[]>>(filtro.conAgenda ? "/doctores?conAgenda=true" : "/doctores")
+    .get<ApiResponse<Doctor[]>>(filtro.conAgenda ? "/doctores?conAgenda=true" : "/doctores", signal)
     .then((respuesta) => respuesta.data);
 
 
@@ -41,6 +41,11 @@ export async function getDoctor(matricula: number): Promise<Doctor> {
 export async function getMisDatosDeDoctor(): Promise<Doctor> {
   const respuesta = await api.get<ApiResponse<Doctor>>("/doctores/mios");
   return respuesta.data;
+}
+
+export async function actualizarMiDescripcion(descripcion: string) {
+  const respuesta = await api.patch<ApiResponse<{ descripcion: string | null }>>("/doctores/mios/descripcion", { descripcion });
+  return respuesta.data.descripcion;
 }
 
 export interface NuevoDoctor {

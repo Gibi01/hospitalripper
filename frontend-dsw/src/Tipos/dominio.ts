@@ -13,6 +13,7 @@ export interface Doctor {
   apellido: string;
   email?: string;
   foto?: string | null;
+  descripcion?: string | null;
   especialidades?: Especialidad[];
   activo?: boolean;
 }

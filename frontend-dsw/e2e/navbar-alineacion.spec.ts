@@ -25,12 +25,14 @@ for (const rol of ['invitado', 'paciente', 'doctor', 'admin']) {
         for (const boton of await botones.all()) {
           const b = (await boton.boundingBox())!;
           expect(Math.abs(b.y + b.height / 2 - centro)).toBeLessThan(2);
-          expect(b.height).toBe(48);
+          expect(b.height).toBe(52);
+          await expect(boton).toHaveCSS('font-size', '16px');
         }
         const cajaNav = (await nav.boundingBox())!;
         const primero = (await botones.first().boundingBox())!;
         const ultimo = (await botones.last().boundingBox())!;
-        expect(Math.abs((primero.x + ultimo.x + ultimo.width) / 2 - (cajaNav.x + cajaNav.width / 2))).toBeLessThan(2);
+        expect(Math.abs(cajaNav.x + cajaNav.width / 2 - (bounds.x + bounds.width / 2))).toBeLessThan(2);
+        expect(primero.x).toBeGreaterThan(cajaLogo.x + cajaLogo.width);
         expect(ultimo.x + ultimo.width).toBeLessThan(avatar.x);
         if (rol === 'doctor') {
           const boton = nav.getByRole('button', { name: 'Mis turnos' });

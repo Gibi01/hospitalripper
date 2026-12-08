@@ -20,7 +20,59 @@ import {
 import HistoryIcon from "@mui/icons-material/History";
 import { useAuth } from "../Contextos/AuthContext";
 import { obtenerPerfil, actualizarPerfil } from "../Servicios/usuarioService";
+import { actualizarMiDescripcion, getMisDatosDeDoctor } from "../Servicios/doctoresService";
 import type { PerfilUsuario } from "../Tipos/dominio";
+
+function FormularioDescripcionDoctor() {
+  const [descripcion, setDescripcion] = useState<string | null>(null);
+  const [guardandoDescripcion, setGuardandoDescripcion] = useState(false);
+  const [estadoDescripcion, setEstadoDescripcion] = useState<{ error: boolean; mensaje: string } | null>(null);
+
+  useEffect(() => {
+    let vigente = true;
+    getMisDatosDeDoctor()
+      .then(datos => { if (vigente) setDescripcion(datos.descripcion ?? ""); })
+      .catch(() => {
+        if (vigente) setEstadoDescripcion({ error: true, mensaje: "No se pudo cargar la descripción." });
+      });
+    return () => { vigente = false; };
+  }, []);
+
+  const guardarDescripcion = async (evento: FormEvent) => {
+    evento.preventDefault();
+    if (descripcion === null || guardandoDescripcion) return;
+    setGuardandoDescripcion(true);
+    setEstadoDescripcion(null);
+    try {
+      setDescripcion(await actualizarMiDescripcion(descripcion) ?? "");
+      setEstadoDescripcion({ error: false, mensaje: "Descripción guardada." });
+    } catch (err) {
+      setEstadoDescripcion({ error: true, mensaje: err instanceof Error ? err.message : "No se pudo guardar la descripción." });
+    } finally {
+      setGuardandoDescripcion(false);
+    }
+  };
+
+  return (
+    <Box component="form" onSubmit={guardarDescripcion} sx={{ mt: 3 }}>
+      <TextField
+        fullWidth
+        multiline
+        minRows={3}
+        label="Descripción"
+        helperText="Se muestra en tu ficha de Doctores. Máximo 500 caracteres."
+        value={descripcion ?? ""}
+        onChange={e => setDescripcion(e.target.value)}
+        disabled={descripcion === null || guardandoDescripcion}
+        slotProps={{ htmlInput: { maxLength: 500 } }}
+      />
+      {estadoDescripcion && <Alert sx={{ mt: 1 }} severity={estadoDescripcion.error ? "error" : "success"}>{estadoDescripcion.mensaje}</Alert>}
+      <Button type="submit" variant="contained" sx={{ mt: 2 }} disabled={descripcion === null || guardandoDescripcion}>
+        Guardar descripción
+      </Button>
+    </Box>
+  );
+}
 
 export default function Perfil() {
   const { usuario, actualizarUsuario } = useAuth();
@@ -29,7 +81,6 @@ export default function Perfil() {
   const [perfil, setPerfil] = useState<PerfilUsuario | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
   const [guardando, setGuardando] = useState(false);
   const [errorGuardar, setErrorGuardar] = useState<string | null>(null);
   const [guardadoOk, setGuardadoOk] = useState(false);
@@ -257,6 +308,7 @@ export default function Perfil() {
             Ver histórico de turnos
           </Button>
         </Box>
+        {usuario?.rol === "doctor" && <FormularioDescripcionDoctor key={usuario.id} />}
       </Paper>
 
       <Dialog

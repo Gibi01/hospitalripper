@@ -32,6 +32,9 @@ export class Doctor {
   @Property()
   activo: boolean = true;
 
+  @Property({ length: 500, nullable: true })
+  descripcion?: string | null;
+
   @Property({ default: 0 })
   versionAgenda: number = 0;
 }

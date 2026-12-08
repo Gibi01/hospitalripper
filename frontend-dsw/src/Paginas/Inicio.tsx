@@ -37,7 +37,7 @@ export default function Inicio() {
 
   return <>
     <Container maxWidth="lg" sx={{ py: { xs: 2, md: 4 } }}>
-      <Box component="section" aria-labelledby="inicio-titulo" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, bgcolor: 'primary.light', borderRadius: 3, overflow: 'hidden' }}>
+      <Box component="section" aria-labelledby="inicio-titulo" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, bgcolor: 'primary.light', overflow: 'hidden' }}>
         <Box sx={{ p: { xs: 3, md: 5 }, alignSelf: 'center' }}>
           <Typography id="inicio-titulo" component="h1" sx={{ color: 'primary.dark', fontWeight: 750, fontSize: { xs: '2.2rem', md: '3rem' }, lineHeight: 1.12, mb: 2 }}>Tu próxima consulta, más simple.</Typography>
           <Typography sx={{ fontSize: { xs: '1rem', md: '1.15rem' }, mb: 3, color: 'text.secondary' }}>Encontrá tu especialidad y reservá un turno online.</Typography>
@@ -48,7 +48,7 @@ export default function Inicio() {
         </Box>
         <Box component="figure" sx={{ m: 0, position: 'relative', minHeight: { xs: 220, md: 390 } }}>
           <Box component="img" src="/images/inicio-raiden-doctor.png" alt="Raiden vestido de médico atiende a un paciente en el consultorio" fetchPriority="high" width={1536} height={1024}
-            sx={{ display: 'block', width: '100%', height: '100%', position: { md: 'absolute' }, objectFit: 'cover', maxHeight: { xs: 310, md: 'none' } }} />
+            sx={{ display: 'block', width: '100%', height: '100%', position: { md: 'absolute' }, objectFit: 'cover', maxHeight: { xs: 310, md: 'none' } ,borderRadius: 2}}  />
         </Box>
       </Box>
       <Box component="section" aria-labelledby="inicio-especialidades" sx={{ my: { xs: 4, md: 5 } }}>

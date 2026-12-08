@@ -6,6 +6,7 @@ import {
   listarDoctores,
   obtenerDoctorPorMatricula,
   obtenerMisDatosDoctor,
+  actualizarMiDescripcion,
   registrarDoctor,
   actualizarDoctor,
   darDeBajaDoctor,
@@ -16,6 +17,7 @@ export const doctorRouter = Router();
 
 doctorRouter.get('/', intentarVerificarSesion, listarDoctores);
 doctorRouter.get('/mios', verificarSesion, autorizarRoles('doctor'), obtenerMisDatosDoctor);
+doctorRouter.patch('/mios/descripcion', verificarSesion, autorizarRoles('doctor'), actualizarMiDescripcion);
 doctorRouter.get('/:matricula', intentarVerificarSesion, obtenerDoctorPorMatricula);
 doctorRouter.post('/', verificarSesion, autorizarRoles('admin'), sanitizeDoctorAlta, validarDoctorCreacion, registrarDoctor);
 doctorRouter.put('/:matricula', verificarSesion, autorizarRoles('admin'), sanitizeDoctorEdicion, actualizarDoctor);

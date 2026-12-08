@@ -58,7 +58,9 @@ export default function Registro() {
     (field: keyof RegistroUsuarioForm) =>
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const valor =
-        field === "nombre" || field === "apellido" ? capitalizar(e.target.value) : e.target.value;
+        field === "nombre" || field === "apellido"
+          ? capitalizar(e.target.value.normalize("NFC").replace(/[^\p{L}\p{M} ]/gu, ""))
+          : field === "dni" ? e.target.value.replace(/\D/g, "") : e.target.value;
       setForm((prev) => ({ ...prev, [field]: valor }));
     };
 
@@ -146,6 +148,7 @@ export default function Registro() {
                 onChange={handleChange("dni")}
                 error={!!errors.dni}
                 helperText={errors.dni}
+                slotProps={{ htmlInput: { inputMode: "numeric" } }}
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>

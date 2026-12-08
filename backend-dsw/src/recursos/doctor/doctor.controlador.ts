@@ -58,6 +58,7 @@ function serializarDoctor(doctor: Doctor) {
     apellido: usuario.apellido,
     email: usuario.email,
     foto: usuario.foto ?? null,
+    descripcion: doctor.descripcion ?? null,
     especialidades: especialidades.map((e) => ({
       idEspecialidad: e.idEspecialidad,
       descripcionEsp: e.descripcionEsp,
@@ -102,6 +103,17 @@ async function obtenerDoctorPorMatricula(req: Request, res: Response) {
 async function obtenerMisDatosDoctor(req: Request, res: Response) {
   const doctor = await resolverDoctorDelUsuario(req.usuario!.id);
   res.status(200).json({ message: 'tu registro de doctor', data: serializarDoctor(doctor) });
+}
+
+async function actualizarMiDescripcion(req: Request, res: Response) {
+  const descripcion = req.body?.descripcion;
+  if (typeof descripcion !== 'string' || descripcion.trim().length > 500) {
+    throw new BadRequestError('La descripción debe tener como máximo 500 caracteres');
+  }
+  const doctor = await resolverDoctorDelUsuario(req.usuario!.id);
+  doctor.descripcion = descripcion.trim() || null;
+  await em.flush();
+  res.json({ data: { descripcion: doctor.descripcion } });
 }
 
 async function registrarDoctor(req: Request, res: Response) {
@@ -187,6 +199,7 @@ export {
   listarDoctores,
   obtenerDoctorPorMatricula,
   obtenerMisDatosDoctor,
+  actualizarMiDescripcion,
   registrarDoctor,
   actualizarDoctor,
   darDeBajaDoctor,

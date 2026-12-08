@@ -17,9 +17,15 @@ test('el registro exitoso inicia sesión sin pedir otro login', async ({ page })
     return route.fulfill({ json: { data: perfil } });
   });
   await page.goto('/registro');
-  await page.getByLabel('Nombre', { exact: true }).fill('Ana');
-  await page.getByLabel('Apellido', { exact: true }).fill('Test');
-  await page.getByLabel('DNI', { exact: true }).fill('12345678');
+  const nombre = page.getByLabel('Nombre', { exact: true });
+  const apellido = page.getByLabel('Apellido', { exact: true });
+  const dni = page.getByLabel('DNI', { exact: true });
+  await nombre.pressSequentially('a2na');
+  await apellido.fill('Pé4rez Gómez!');
+  await dni.fill('12.345.678x');
+  await expect(nombre).toHaveValue('Ana');
+  await expect(apellido).toHaveValue('Pérez Gómez');
+  await expect(dni).toHaveValue('12345678');
   await page.getByLabel('Email', { exact: true }).fill('ana@test.com');
   await page.getByLabel('Contraseña', { exact: true }).fill('12345678');
   await page.getByLabel('Confirmar contraseña', { exact: true }).fill('12345678');

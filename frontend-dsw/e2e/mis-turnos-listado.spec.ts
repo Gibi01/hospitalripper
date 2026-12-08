@@ -23,6 +23,22 @@ for (const movil of [false, true]) {
     await expect(page.locator('.fc-event-draggable')).toHaveCount(0);
     await evento.scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath('calendario.png'), fullPage: true, animations: 'disabled' });
+    if (!movil) {
+      await expect(page.locator('.fc-col-header-cell-cushion').filter({ hasText: /^miércoles$/ })).toBeVisible();
+      for (const vista of ['Semana', 'Día']) {
+        await page.getByRole('button', { name: vista, exact: true }).click();
+        await expect(page.locator('.fc-col-header-cell-cushion').filter({ hasText: /miércoles/ })).toBeVisible();
+        const titulo = page.locator('.fc-timegrid-event .fc-event-title').filter({ hasText: 'Laura Méndez' });
+        await expect(titulo).toHaveCount(1);
+        expect(await titulo.evaluate(elemento => {
+          const texto = document.createRange();
+          texto.selectNodeContents(elemento);
+          const tarjeta = elemento.closest('.fc-timegrid-event')!.getBoundingClientRect();
+          return texto.getBoundingClientRect().bottom <= tarjeta.bottom;
+        })).toBe(true);
+      }
+      await page.getByRole('button', { name: 'Mes', exact: true }).click();
+    }
     await evento.click();
     await expect(page.getByRole('dialog')).toContainText('Cardiología');
     await expect(page.getByRole('dialog')).toContainText('Duración: 30 minutos');

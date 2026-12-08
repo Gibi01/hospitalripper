@@ -40,7 +40,7 @@ function construirPaginas(usuario: UsuarioSesion | null): PaginaNav[] {
   const base: PaginaNav[] = [
     { text: "Inicio", path: "/" },
     { text: "Especialidades", path: "/reserva" },
-    { text: "Especialistas", path: "/doctores" },
+    { text: "Doctores", path: "/doctores" },
   ];
 
   if (usuario?.rol === "doctor") {
@@ -88,7 +88,6 @@ function NavSubmenu({
     <>
       <Button
         onClick={(e) => setAnchorEl(e.currentTarget)}
-        sx={{ color: 'white', display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap', flexShrink: 0, minHeight: 48 }}
         endIcon={<ArrowDropDownIcon />}
       >
         {pagina.text}
@@ -154,23 +153,33 @@ function ResponsiveAppBar() {
   return (
     <AppBar position="sticky" sx={{ backgroundColor: 'primary.main', top: 0 }}>
       <Container maxWidth="xl" >
-        <Toolbar disableGutters sx={{ minHeight: { xs: 64, lg: 80 }, gap: 1, alignItems: 'center' }}>
-          <LocalHospitalIcon sx={{ display: { xs: 'none', lg: 'flex' }, mr: 1}} />
+        <Toolbar disableGutters sx={{
+          minHeight: { xs: 64, lg: 80 },
+          display: { xs: 'flex', lg: 'grid' },
+          gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
+          gap: 1,
+          alignItems: 'center',
+        }}>
           <Typography
             variant="h6"
             noWrap
             component={RouterLink}
             to="/"
             sx={{
-              mr: 2,
               display: { xs: 'none', lg: 'flex' },
+              alignItems: 'center',
+              gap: 1,
+              justifySelf: 'start',
+              fontSize: '1.25rem',
               fontFamily: 'monospace',
               fontWeight: 700,
               letterSpacing: '.3rem',
+              '@media (max-width: 1439px)': { fontSize: '0.9375rem', letterSpacing: '.0875rem' },
               color: 'inherit',
               textDecoration: 'none',
             }}
           >
+            <LocalHospitalIcon fontSize="small" />
             HOSPITAL RIPPER
           </Typography>
             
@@ -239,7 +248,11 @@ function ResponsiveAppBar() {
             <LocalHospitalIcon sx={{ fontSize: 20 }} />
             HOSPITAL RIPPER
           </Typography>
-          <Box component="nav" aria-label="Navegación principal" sx={{ flexGrow: 1, display: { xs: 'none', lg: 'flex' }, alignItems: 'center', justifyContent: 'center' }}>
+          <Box component="nav" aria-label="Navegación principal" sx={{
+            display: { xs: 'none', lg: 'flex' },
+            alignItems: 'center',
+            '& > .MuiButton-root': { color: 'inherit', fontSize: '1rem', minHeight: 52, px: 1.25, whiteSpace: 'nowrap' },
+          }}>
             {pages.map((page) =>
               esSubmenu(page) ? (
                 <NavSubmenu key={page.text} pagina={page} onNavigate={handleNavigateTo} />
@@ -249,14 +262,13 @@ function ResponsiveAppBar() {
                   component={RouterLink}
                   to={page.path}
                   onClick={handleCloseNavMenu}
-                  sx={{ color: 'white', display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap', flexShrink: 0, minHeight: 48 }}
                 >
                   {page.text}
                 </Button>
               )
             )}
           </Box>
-          <Box sx={{ width: 44, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Box sx={{ width: 44, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', justifySelf: 'end' }}>
             <Tooltip title={estaAutenticado ? `${usuario!.nombre} ${usuario!.apellido}` : "Iniciar sesión"}>
               <IconButton onClick={handleOpenUserMenu} sx={{ p: 0 }}>
                 <Avatar

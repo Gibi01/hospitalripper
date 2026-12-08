@@ -11,6 +11,7 @@ const sumarDias = (dia: string, cantidad: number) => new Date(+fechaUTC(dia) + c
 const lunes = (dia: string) => sumarDias(dia, -((fechaUTC(dia).getUTCDay() + 6) % 7));
 const inicioDia = (dia: string) => `${dia}T00:00:00-03:00`;
 const formatoDia = new Intl.DateTimeFormat('es-AR', { timeZone: zona, weekday: 'long', day: 'numeric', month: 'long' });
+const formatoDiaSemana = new Intl.DateTimeFormat('es-AR', { timeZone: zona, weekday: 'long' });
 const formatoMes = new Intl.DateTimeFormat('es-AR', { timeZone: zona, month: 'long', year: 'numeric' });
 const formatoHora = new Intl.DateTimeFormat('es-AR', { timeZone: zona, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const colores = { pendiente: 'info', cancelado: 'default', asistido: 'success', no_asistido: 'warning' } as const;
@@ -56,7 +57,11 @@ export default function CalendarioTurnosMovil({ turnos, medico, onRango, onSelec
     <Box sx={{ textAlign: 'center', my: 1 }}><Button variant="outlined" onClick={() => setDia(diaArgentina(new Date()))}>{vista === 'semana' ? 'Esta semana' : vista === 'mes' ? 'Este mes' : 'Hoy'}</Button></Box>
     {vista === 'mes' && <>
       <Box role="group" aria-label="Elegir día del mes" sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', my: 2 }}>
-        {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, i) => <Typography key={i} aria-hidden="true" sx={{ textAlign: 'center', py: 1, fontWeight: 700 }}>{d}</Typography>)}
+        {Array.from({ length: 7 }, (_, i) => formatoDiaSemana.format(fechaUTC(sumarDias(desdeDia, i)))).map(diaSemana => (
+          <Typography key={diaSemana} aria-hidden="true" sx={{ textAlign: 'center', py: 1, fontSize: 'clamp(0.56rem, 2.5vw, 0.75rem)', fontWeight: 700, overflowWrap: 'anywhere' }}>
+            {diaSemana}
+          </Typography>
+        ))}
         {Array.from({ length: 42 }, (_, i) => {
           const fecha = sumarDias(desdeDia, i);
           const cantidad = turnos.filter(t => enDia(t, fecha)).length;
@@ -68,7 +73,6 @@ export default function CalendarioTurnosMovil({ turnos, medico, onRango, onSelec
           </Button>;
         })}
       </Box>
-      <Typography variant="caption" color="text.secondary">Número: cantidad de turnos del día.</Typography>
     </>}
     {!cargando && <Stack spacing={2} sx={{ mt: 2 }}>
       {!grupos.length && <Alert severity="info">No hay turnos en esta semana con los filtros seleccionados.</Alert>}

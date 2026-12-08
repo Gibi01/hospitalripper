@@ -32,11 +32,14 @@ import type { Especialidad, Doctor } from "../Tipos/dominio";
 import { getDoctores } from "../Servicios/doctoresService";
 import { getEspecialidades } from "../Servicios/especialidadesService";
 
+const PAUSA_BUSQUEDA_MS = 400;
+
 export default function Doctores() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [nombre, setNombre] = useState(searchParams.get("nombre") ?? "");
+  const [nombreAplicado, setNombreAplicado] = useState(nombre.trim());
   const [especialidadId, setEspecialidadId] = useState<number | "">(
     searchParams.get("especialidadId")
       ? Number(searchParams.get("especialidadId"))
@@ -44,35 +47,52 @@ export default function Doctores() {
   );
 
   const [especialidades, setEspecialidades] = useState<Especialidad[]>([]);
-  const [doctores, setDoctores] = useState<Doctor[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [errorEspecialidades, setErrorEspecialidades] = useState<string | null>(null);
+  const [resultado, setResultado] = useState<{
+    nombre: string; especialidadId: number | ""; doctores: Doctor[]; error?: string;
+  } | null>(null);
+
+  const resultadoVigente = resultado?.nombre === nombreAplicado && resultado.especialidadId === especialidadId ? resultado : null;
+  const doctores = resultadoVigente?.doctores ?? [];
+  const error = resultadoVigente?.error ?? errorEspecialidades;
 
   useEffect(() => {
     getEspecialidades(true)
       .then(setEspecialidades)
-      .catch(() => setError("No se pudieron cargar las especialidades."));
+      .catch(() => setErrorEspecialidades("No se pudieron cargar las especialidades."));
   }, []);
 
   useEffect(() => {
-    setLoading(true);
-    setError(null);
+    const temporizador = window.setTimeout(() => setNombreAplicado(nombre.trim()), PAUSA_BUSQUEDA_MS);
+    return () => window.clearTimeout(temporizador);
+  }, [nombre]);
 
+  useEffect(() => {
+    const solicitud = new AbortController();
     getDoctores({
       conAgenda: true,
-      nombre,
+      nombre: nombreAplicado,
       especialidadId: especialidadId === "" ? undefined : especialidadId,
-    })
-      .then(setDoctores)
-      .catch(() => setError("No se pudo obtener el listado de doctores."))
-      .finally(() => setLoading(false));
+    }, solicitud.signal)
+      .then(doctores => {
+        if (!solicitud.signal.aborted) setResultado({ nombre: nombreAplicado, especialidadId, doctores });
+      })
+      .catch(() => {
+        if (!solicitud.signal.aborted) setResultado({
+          nombre: nombreAplicado, especialidadId, doctores: [], error: "No se pudo obtener el listado de doctores.",
+        });
+      });
+    return () => solicitud.abort();
+  }, [nombreAplicado, especialidadId]);
 
+  useEffect(() => {
     const params: Record<string, string> = {};
-    if (nombre) params.nombre = nombre;
+    if (nombreAplicado) params.nombre = nombreAplicado;
     if (especialidadId !== "") params.especialidadId = String(especialidadId);
-    setSearchParams(params, { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nombre, especialidadId]);
+    if (new URLSearchParams(params).toString() !== searchParams.toString()) {
+      setSearchParams(params, { replace: true });
+    }
+  }, [nombreAplicado, especialidadId, searchParams, setSearchParams]);
 
   const tituloEspecialidad = useMemo(() => {
     if (especialidadId === "") return null;
@@ -114,6 +134,7 @@ export default function Doctores() {
           fullWidth
           label="Especialidad"
           value={especialidadId}
+          slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
           onChange={(e) =>
             setEspecialidadId(e.target.value === "" ? "" : Number(e.target.value))
           }
@@ -135,7 +156,7 @@ export default function Doctores() {
         </Alert>
       )}
 
-      {loading ? (
+      {!resultadoVigente ? (
         <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
           <CircularProgress />
         </Box>
@@ -144,13 +165,13 @@ export default function Doctores() {
       ) : (
         <Stack spacing={2}>
           {doctores.map((doc) => (
-            <Card key={doc.matricula} variant="outlined">
-              <CardActionArea onClick={() => irAlDetalle(doc.matricula)}>
+            <Card key={doc.matricula} variant="outlined" sx={{ display: { sm: "flex" }, alignItems: "center" }}>
+              <CardActionArea onClick={() => irAlDetalle(doc.matricula)} sx={{ flex: "1 1 0", minWidth: 0 }}>
                 <CardContent sx={{ display: "flex", alignItems: "center", gap: 2 }}>
                   <Avatar src={doc.foto ?? undefined} alt={`${doc.nombre} ${doc.apellido}`} sx={{ bgcolor: "primary.main", width: 64, height: 64 }}>
                     <PersonIcon />
                   </Avatar>
-                  <Box sx={{ flexGrow: 1 }}>
+                  <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                     <Typography variant="h6" component="div">
                        Dr./Dra. {doc.nombre} {doc.apellido}
                     </Typography>
@@ -169,10 +190,15 @@ export default function Doctores() {
                         />
                       ))}
                     </Stack>
+                    {doc.descripcion && (
+                      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, overflowWrap: "anywhere" }}>
+                        {doc.descripcion}
+                      </Typography>
+                    )}
                   </Box>
                 </CardContent>
               </CardActionArea>
-              <CardActions>
+              <CardActions sx={{ px: 2, pt: { xs: 0, sm: 1 }, flexShrink: 0 }}>
                 <Button
                   variant="contained"
                   sx={{ width: { xs: '100%', sm: 'auto' }, ml: { sm: 'auto' } }}

@@ -9,6 +9,10 @@ for (const ruta of ['/mis-turnos', '/perfil', '/mi-agenda', '/mis-turnos/atender
     await page.goto(ruta);
     await expect(page).toHaveURL(/\/registro$/);
     await expect(page.getByRole('button', { name: 'Registrarme' })).toBeVisible();
+    if (ruta === '/mis-turnos') {
+      const aviso = page.getByRole('alert').filter({ hasText: 'Creá una cuenta para ver tus turnos.' });
+      await expect(aviso).toHaveCSS('font-size', '16px');
+    }
   });
 }
 

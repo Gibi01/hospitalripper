@@ -17,6 +17,8 @@ for (const especialidad of [false, true]) {
     });
     await page.goto(especialidad ? '/especialidades/1/turnos' : '/doctores/700001');
     await expect(page.getByRole('gridcell', { name: '6', exact: true })).toBeEnabled();
+    await expect(page.locator('.MuiPickersCalendarHeader-switchViewButton')).toHaveCount(0);
+    await expect(page.getByText('Con borde: disponible', { exact: false })).toHaveCount(0);
     await page.getByRole('button', { name: 'Next month' }).click();
     await expect.poll(() => solicitudesDiciembre).toBeGreaterThan(0);
     await expect(page.getByText('diciembre 2026', { exact: true })).toBeVisible();
