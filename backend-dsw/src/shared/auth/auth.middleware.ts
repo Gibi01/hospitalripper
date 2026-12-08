@@ -1,10 +1,10 @@
 import { Request, Response, NextFunction } from 'express';
 import { fromNodeHeaders } from 'better-auth/node';
-import { auth } from '../auth.js';
-import { orm } from '../orm.js';
-import { config } from '../config.js';
+import { auth } from './auth.js';
+import { orm } from '../db/orm.js';
+import { config } from '../config/config.js';
 import { Usuario } from '../../recursos/usuarios/usuario.entidad.js';
-import { UnauthorizedError, ForbiddenError } from '../errores.js';
+import { UnauthorizedError, ForbiddenError } from '../http/errores.js';
 
 declare global {
   namespace Express {

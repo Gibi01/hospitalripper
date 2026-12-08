@@ -1,4 +1,4 @@
-import { BadRequestError } from '../../shared/errores.js';
+import { BadRequestError } from '../../shared/http/errores.js';
 export interface BloqueHorario {
   diaSemana: number; horaInicio: string; horaFin: string;
   terminaDiaSiguiente?: boolean; duracionTurnoMinutos: number;

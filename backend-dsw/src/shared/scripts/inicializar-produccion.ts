@@ -1,6 +1,6 @@
 import { getMigrations } from 'better-auth/db/migration';
-import { auth, authPool } from './auth.js';
-import { orm } from './orm.js';
+import { auth, authPool } from '../auth/auth.js';
+import { orm } from '../db/orm.js';
 
 // Alta inicial explícita; nunca modifica ni reinicia una base que ya tenga tablas.
 try {

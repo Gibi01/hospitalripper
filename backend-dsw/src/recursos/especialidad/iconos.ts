@@ -1,4 +1,4 @@
-import { BadRequestError } from '../../shared/errores.js';
+import { BadRequestError } from '../../shared/http/errores.js';
 import { catalogoEspecialidades } from './catalogo.js';
 
 // Identificadores públicos compartidos con el catálogo visual del frontend.

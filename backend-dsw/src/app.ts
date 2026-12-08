@@ -2,14 +2,14 @@ import express from 'express';
 import 'reflect-metadata';
 import cors from 'cors';
 import morgan from 'morgan';
-import { orm, syncSchema } from './shared/orm.js';
+import { orm, syncSchema } from './shared/db/orm.js';
 import { RequestContext } from '@mikro-orm/core';
-import { config } from './shared/config.js';
-import { manejadorErrores, rutaNoEncontrada } from './shared/manejadorErrores.js';
+import { config } from './shared/config/config.js';
+import { manejadorErrores, rutaNoEncontrada } from './shared/http/manejadorErrores.js';
 
 import { toNodeHandler } from 'better-auth/node';
-import { ConflictError } from './shared/errores.js';
-import { auth } from './shared/auth.js';
+import { ConflictError } from './shared/http/errores.js';
+import { auth } from './shared/auth/auth.js';
 import usuarioRouter from './recursos/usuarios/usuario.rutas.js';
 import doctorRouter from './recursos/doctor/doctor.rutas.js';
 import especialidadRouter from './recursos/especialidad/especialidad.rutas.js';
@@ -17,7 +17,7 @@ import turnoRouter from './recursos/turno/turno.rutas.js';
 import agendaRouter from './recursos/agenda/agenda.rutas.js';
 import obraSocialRouter from './recursos/obraSocial/obraSocial.rutas.js';
 import motivoCancelacionRouter from './recursos/motivoCancelacion/motivoCancelacion.rutas.js';
-import { iniciarTareaNoAsistidos } from './recursos/turno/turno.controlador.js';
+import { iniciarTareaNoAsistidos } from './recursos/turno/inasistenciaTurno.servicio.js';
 import { iniciarNotificacionesTurnos, despacharNotificacionesTurnos } from './recursos/turno/notificacionTurno.servicio.js';
 
 export const app = express();

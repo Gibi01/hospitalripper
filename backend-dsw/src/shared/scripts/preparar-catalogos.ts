@@ -1,5 +1,5 @@
-import { orm } from './orm.js';
-import { claveNombre, nombrePresentacion } from './nombreCatalogo.js';
+import { orm } from '../db/orm.js';
+import { claveNombre, nombrePresentacion } from '../catalogos/nombreCatalogo.js';
 
 const catalogos = [
   { tabla: 'especialidad', campo: 'descripcion_esp', id: 'id_especialidad' },

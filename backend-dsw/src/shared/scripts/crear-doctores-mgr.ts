@@ -1,12 +1,12 @@
 import { access } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { verifyPassword } from 'better-auth/crypto';
-import { auth, authPool } from './auth.js';
-import { orm } from './orm.js';
-import { Usuario } from '../recursos/usuarios/usuario.entidad.js';
-import { Doctor } from '../recursos/doctor/doctor.entidad.js';
-import { Agenda } from '../recursos/agenda/agenda.entidad.js';
-import { Especialidad } from '../recursos/especialidad/especialidad.entidad.js';
+import { auth, authPool } from '../auth/auth.js';
+import { orm } from '../db/orm.js';
+import { Usuario } from '../../recursos/usuarios/usuario.entidad.js';
+import { Doctor } from '../../recursos/doctor/doctor.entidad.js';
+import { Agenda } from '../../recursos/agenda/agenda.entidad.js';
+import { Especialidad } from '../../recursos/especialidad/especialidad.entidad.js';
 
 const personajes = [
   { nombre: 'Jetstream', apellido: 'Sam', slug: 'jetstream-sam', especialidad: 'Traumatología', dias: [1, 3, 5], inicio: '09:00', fin: '12:00' },

@@ -1,4 +1,4 @@
-import { BadRequestError } from '../../shared/errores.js';
+import { BadRequestError } from '../../shared/http/errores.js';
 
 export function validarFechaTurno(fecha: unknown): string {
   if (typeof fecha !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {

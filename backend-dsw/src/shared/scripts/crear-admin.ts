@@ -1,5 +1,5 @@
-import { auth, authPool } from './auth.js';
-import { orm } from './orm.js';
+import { auth, authPool } from '../auth/auth.js';
+import { orm } from '../db/orm.js';
 
 try {
   const { ADMIN_EMAIL: email, ADMIN_PASSWORD: password, ADMIN_NOMBRE: name,

@@ -1,4 +1,4 @@
-import { BadRequestError } from './errores.js';
+import { BadRequestError } from '../http/errores.js';
 
 export function nombrePresentacion(valor: unknown): string {
   if (typeof valor !== 'string') throw new BadRequestError('El nombre debe ser un texto.');

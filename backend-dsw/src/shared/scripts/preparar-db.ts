@@ -1,6 +1,6 @@
 import { getMigrations } from 'better-auth/db/migration';
-import { auth, authPool } from './auth.js';
-import { orm } from './orm.js';
+import { auth, authPool } from '../auth/auth.js';
+import { orm } from '../db/orm.js';
 
 try {
   if (process.env.NODE_ENV === 'production') throw new Error('Este comando es solo para la base local de desarrollo');

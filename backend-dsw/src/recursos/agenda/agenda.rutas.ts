@@ -9,7 +9,7 @@ import {
   update,
   remove,
 } from './agenda.controlador.js';
-import { verificarSesion, autorizarRoles } from '../../shared/middlewares/auth.middleware.js';
+import { verificarSesion, autorizarRoles } from '../../shared/auth/auth.middleware.js';
 
 export const agendaRouter = Router();
 

@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
-import { BadRequestError, NotFoundError } from '../../../shared/errores.js';
-import { orm } from '../../../shared/orm.js';
-import { parsearIdNumerico } from '../../../shared/validacion.js';
+import { BadRequestError, NotFoundError } from '../../../shared/http/errores.js';
+import { orm } from '../../../shared/db/orm.js';
+import { parsearIdNumerico } from '../../../shared/http/validacion.js';
 import { Doctor } from '../../doctor/doctor.entidad.js';
 import { Especialidad } from '../../especialidad/especialidad.entidad.js';
 import { serializarDoctorPublico } from '../serializarDoctorPublico.js';

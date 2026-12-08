@@ -1,6 +1,6 @@
-import { orm } from './orm.js';
-import { Especialidad } from '../recursos/especialidad/especialidad.entidad.js';
-import { planCarga } from '../recursos/especialidad/planCarga.js';
+import { orm } from '../db/orm.js';
+import { Especialidad } from '../../recursos/especialidad/especialidad.entidad.js';
+import { planCarga } from '../../recursos/especialidad/planCarga.js';
 
 // Carga aditiva: conserva nombres, ids, relaciones y elecciones personalizadas del administrador.
 try {

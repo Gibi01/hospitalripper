@@ -15,7 +15,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   if (!res.ok) {
     if (res.status === 401) window.dispatchEvent(new Event('auth:sesion-vencida'));
     const body = await res.json().catch(() => null);
-    // El backend (shared/manejadorErrores.ts) responde { message: "..." } en los errores.
+    // El backend (shared/http/manejadorErrores.ts) responde { message: "..." } en los errores.
     throw new Error(body?.message ?? `Error ${res.status} al consultar ${path}`);
   }
 

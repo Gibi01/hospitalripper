@@ -8,7 +8,7 @@ import {
   update,
   remove,
 } from './obraSocial.controlador.js';
-import { verificarSesion, autorizarRoles } from '../../shared/middlewares/auth.middleware.js';
+import { verificarSesion, autorizarRoles } from '../../shared/auth/auth.middleware.js';
 
 export const obraSocialRouter = Router();
 

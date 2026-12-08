@@ -1,4 +1,4 @@
-import { orm } from './orm.js';
+import { orm } from '../db/orm.js';
 
 // Migración aditiva e idempotente: no sincroniza ni elimina otras tablas/columnas.
 try {

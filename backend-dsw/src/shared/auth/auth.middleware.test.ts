@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ getSession: vi.fn(), findOne: vi.fn() }));
-vi.mock('../auth.js', () => ({ auth: { api: { getSession: mocks.getSession } } }));
-vi.mock('../orm.js', () => ({ orm: { em: { findOne: mocks.findOne } } }));
-vi.mock('../config.js', () => ({ config: { auth: { origin: 'http://localhost:5173' } } }));
+vi.mock('./auth.js', () => ({ auth: { api: { getSession: mocks.getSession } } }));
+vi.mock('../db/orm.js', () => ({ orm: { em: { findOne: mocks.findOne } } }));
+vi.mock('../config/config.js', () => ({ config: { auth: { origin: 'http://localhost:5173' } } }));
 import { verificarSesion, autorizarRoles } from './auth.middleware.js';
-import { UnauthorizedError, ForbiddenError } from '../errores.js';
+import { UnauthorizedError, ForbiddenError } from '../http/errores.js';
 
 beforeEach(() => vi.resetAllMocks());
 

@@ -7,8 +7,8 @@ import request from 'supertest';
 process.env.NODE_ENV = 'test';
 
 const { app } = await import('../../../dist/app.js');
-const { orm } = await import('../../../dist/shared/orm.js');
-const { authPool } = await import('../../../dist/shared/auth.js');
+const { orm } = await import('../../../dist/shared/db/orm.js');
+const { authPool } = await import('../../../dist/shared/auth/auth.js');
 const { Especialidad } = await import('../../../dist/recursos/especialidad/especialidad.entidad.js');
 
 const especialidadDeTest = { idEspecialidad: 9001, descripcionEsp: 'Especialidad de test' };

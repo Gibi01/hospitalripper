@@ -2,9 +2,9 @@ import { beforeEach, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   find: vi.fn(), nativeUpdate: vi.fn(), findOneOrFail: vi.fn(), enviar: vi.fn(),
 }));
-vi.mock('../../shared/orm.js', () => ({ orm: { em: { fork: () => mocks } } }));
-vi.mock('../../shared/config.js', () => ({ config: { brevo: { apiKey: 'test', fromEmail: 'test@example.com' } } }));
-vi.mock('../../shared/correo.js', () => ({ enviarCorreo: mocks.enviar }));
+vi.mock('../../shared/db/orm.js', () => ({ orm: { em: { fork: () => mocks } } }));
+vi.mock('../../shared/config/config.js', () => ({ config: { brevo: { apiKey: 'test', fromEmail: 'test@example.com' } } }));
+vi.mock('../../shared/correo/correo.js', () => ({ enviarCorreo: mocks.enviar }));
 vi.mock('./turno.entidad.js', () => ({ Turno: class {} }));
 vi.mock('./notificacionTurno.entidad.js', () => ({ NotificacionTurno: class {} }));
 import { despacharNotificacionesTurnos } from './notificacionTurno.servicio.js';

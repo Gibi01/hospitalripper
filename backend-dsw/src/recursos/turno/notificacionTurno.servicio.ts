@@ -1,10 +1,10 @@
 import { type EntityManager } from '@mikro-orm/core';
-import { orm } from '../../shared/orm.js';
-import { config } from '../../shared/config.js';
+import { orm } from '../../shared/db/orm.js';
+import { config } from '../../shared/config/config.js';
 import { Turno } from './turno.entidad.js';
 import { NotificacionTurno, type TipoNotificacionTurno } from './notificacionTurno.entidad.js';
 
-import { enviarCorreo } from '../../shared/correo.js';
+import { enviarCorreo } from '../../shared/correo/correo.js';
 const MINUTO = 60_000;
 const ZONA_HORARIA = 'America/Argentina/Buenos_Aires';
 

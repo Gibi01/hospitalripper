@@ -1,10 +1,10 @@
-import { nombrePresentacion } from '../../shared/nombreCatalogo.js';
-import { guardarCatalogo } from '../../shared/guardarCatalogo.js';
+import { nombrePresentacion } from '../../shared/catalogos/nombreCatalogo.js';
+import { guardarCatalogo } from '../../shared/catalogos/guardarCatalogo.js';
 import { Request, Response, NextFunction } from 'express';
 import { Especialidad } from './especialidad.entidad.js';
-import { orm } from '../../shared/orm.js';
+import { orm } from '../../shared/db/orm.js';
 import { validarIconoEspecialidad } from './iconos.js';
-import { limpiarInput, validarCamposRequeridos, parsearIdNumerico } from '../../shared/validacion.js';
+import { limpiarInput, validarCamposRequeridos, parsearIdNumerico } from '../../shared/http/validacion.js';
 
 const em = orm.em;
 

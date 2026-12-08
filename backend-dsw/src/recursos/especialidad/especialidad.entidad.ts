@@ -1,5 +1,5 @@
 import { BeforeCreate, BeforeUpdate } from '@mikro-orm/core';
-import { claveNombre, nombrePresentacion } from '../../shared/nombreCatalogo.js';
+import { claveNombre, nombrePresentacion } from '../../shared/catalogos/nombreCatalogo.js';
 import {
   Collection,
   OptionalProps,

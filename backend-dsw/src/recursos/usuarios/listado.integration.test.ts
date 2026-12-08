@@ -3,8 +3,8 @@ import request from 'supertest';
 
 process.env.NODE_ENV = 'test';
 const { app } = await import('../../../dist/app.js');
-const { orm } = await import('../../../dist/shared/orm.js');
-const { auth, authPool } = await import('../../../dist/shared/auth.js');
+const { orm } = await import('../../../dist/shared/db/orm.js');
+const { auth, authPool } = await import('../../../dist/shared/auth/auth.js');
 const { Usuario } = await import('../../../dist/recursos/usuarios/usuario.entidad.js');
 const email = `listado.${Date.now()}@example.com`;
 

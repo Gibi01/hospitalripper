@@ -4,7 +4,7 @@ import { Doctor } from '../doctor/doctor.entidad.js';
 import { Turno } from '../turno/turno.entidad.js';
 import { Agenda } from './agenda.entidad.js';
 import { CambioAgenda } from './cambioAgenda.entidad.js';
-import { ConflictError, ForbiddenError } from '../../shared/errores.js';
+import { ConflictError, ForbiddenError } from '../../shared/http/errores.js';
 import { fechaLocal, generarIntervalos, type BloqueHorario } from './horarios.js';
 
 export const datosBloque = (b: BloqueHorario) => ({ diaSemana: b.diaSemana, horaInicio: b.horaInicio, horaFin: b.horaFin, duracionTurnoMinutos: b.duracionTurnoMinutos, terminaDiaSiguiente: b.terminaDiaSiguiente ?? false });

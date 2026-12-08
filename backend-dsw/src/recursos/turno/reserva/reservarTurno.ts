@@ -1,6 +1,6 @@
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../../shared/errores.js';
-import { orm } from '../../../shared/orm.js';
-import { parsearIdNumerico } from '../../../shared/validacion.js';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../../shared/http/errores.js';
+import { orm } from '../../../shared/db/orm.js';
+import { parsearIdNumerico } from '../../../shared/http/validacion.js';
 import { Agenda } from '../../agenda/agenda.entidad.js';
 import { bloquearDoctor, recuperarDuraciones } from '../../agenda/agenda.servicio.js';
 import { fechaLocal, generarIntervalos } from '../../agenda/horarios.js';

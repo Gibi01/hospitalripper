@@ -5,11 +5,11 @@ import { Doctor } from '../doctor/doctor.entidad.js';
 import { desactivarDoctor } from '../doctor/baja/desactivarDoctor.js';
 import { bloquearDoctor } from '../agenda/agenda.servicio.js';
 import { Usuario } from './usuario.entidad.js';
-import { orm } from '../../shared/orm.js';
-import { auth, authPool } from '../../shared/auth.js';
+import { orm } from '../../shared/db/orm.js';
+import { auth, authPool } from '../../shared/auth/auth.js';
 import type { RowDataPacket } from 'mysql2';
-import { limpiarInput, validarCamposRequeridos, parsearIdNumerico } from '../../shared/validacion.js';
-import { BadRequestError, ForbiddenError } from '../../shared/errores.js';
+import { limpiarInput, validarCamposRequeridos, parsearIdNumerico } from '../../shared/http/validacion.js';
+import { BadRequestError, ForbiddenError } from '../../shared/http/errores.js';
 
 const em = orm.em;
 const CAMPOS = ['nombre', 'apellido', 'password', 'email', 'rol', 'dni', 'foto', 'direccion', 'telefonoCelular'];

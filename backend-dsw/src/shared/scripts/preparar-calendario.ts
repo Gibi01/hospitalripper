@@ -1,7 +1,7 @@
-import { orm } from './orm.js';
-import { Doctor } from '../recursos/doctor/doctor.entidad.js';
-import { Turno } from '../recursos/turno/turno.entidad.js';
-import { bloquearDoctor, recuperarDuraciones } from '../recursos/agenda/agenda.servicio.js';
+import { orm } from '../db/orm.js';
+import { Doctor } from '../../recursos/doctor/doctor.entidad.js';
+import { Turno } from '../../recursos/turno/turno.entidad.js';
+import { bloquearDoctor, recuperarDuraciones } from '../../recursos/agenda/agenda.servicio.js';
 
 try {
   await orm.getSchemaGenerator().updateSchema({ safe: true, dropTables: false });

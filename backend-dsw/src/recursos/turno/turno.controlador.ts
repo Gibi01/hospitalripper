@@ -4,9 +4,10 @@ import { Turno } from './turno.entidad.js';
 import { resolverDoctorDelUsuario } from '../doctor/doctor.controlador.js';
 import { Usuario } from '../usuarios/usuario.entidad.js';
 import { MotivoCancelacion } from '../motivoCancelacion/motivoCancelacion.entidad.js';
-import { orm } from '../../shared/orm.js';
-import { limpiarInput, validarCamposRequeridos, parsearIdNumerico } from '../../shared/validacion.js';
-import { BadRequestError, ForbiddenError, ConflictError, NotFoundError } from '../../shared/errores.js';
+import { orm } from '../../shared/db/orm.js';
+import { limpiarInput, validarCamposRequeridos, parsearIdNumerico } from '../../shared/http/validacion.js';
+import { BadRequestError, ForbiddenError, ConflictError, NotFoundError } from '../../shared/http/errores.js';
+import { marcarNoAsistidosVencidos, MINUTOS_CORTESIA_ASISTENCIA } from './inasistenciaTurno.servicio.js';
 import { encolarNotificacion } from './notificacionTurno.servicio.js';
 
 import { bloquearDoctor } from '../agenda/agenda.servicio.js';
@@ -14,8 +15,6 @@ import { serializarDoctorPublico } from './serializarDoctorPublico.js';
 import { validarFechaTurno } from './validarFechaTurno.js';
 import { reservarTurno } from './reserva/reservarTurno.js';
 const em = orm.em;
-
-const MINUTOS_CORTESIA_ASISTENCIA = 15;
 
 const CAMPOS_CREACION = ['doctorId', 'fechaHoraTurno', 'obraSocialId', 'especialidadId'];
 const CAMPOS_REQUERIDOS_CREACION = ['doctorId', 'fechaHoraTurno', 'especialidadId'];
@@ -87,34 +86,6 @@ function serializarTurnoParaDoctor(turno: Turno) {
   };
 }
 
-// pasa a no_asistido automaticamente cualquier turno pendiente que ya supero los 15 minutos
-// de cortesia desde su horario
-// (ni se presento ni lo cancelo). se corre antes de cualquier lectura de turnos, y ademas
-// hay un setInterval aparte (iniciarTareaNoAsistidos) para que se actualice aunque nadie consulte
-async function marcarNoAsistidosVencidos(): Promise<void> {
-  const limite = new Date(Date.now() - MINUTOS_CORTESIA_ASISTENCIA * 60 * 1000);
-  const turnos = await orm.em.fork().find(Turno, {
-    estado: 'pendiente', fechaHoraTurno: { $lt: limite },
-  }, { fields: ['id'], limit: 100 });
-  for (const turno of turnos) {
-    await orm.em.fork().transactional(async (tx) => {
-      const actual = await tx.findOne(Turno, { id: turno.id }, {
-        populate: ['usuario', 'doctor', 'doctor.usuario'],
-        lockMode: LockMode.PESSIMISTIC_WRITE,
-      });
-      if (!actual || actual.estado !== 'pendiente' || actual.fechaHoraTurno >= limite) return;
-      actual.estado = 'no_asistido';
-      encolarNotificacion(tx, actual, 'no_asistido');
-    });
-  }
-}
-
-function iniciarTareaNoAsistidos(): void {
-  setInterval(() => {
-    marcarNoAsistidosVencidos().catch((err) => console.error('error marcando no-asistidos', err));
-  }, 5 * 60 * 1000);
-}
-
 // POST /api/turnos, el usuario logueado reserva un turno con un doctor en un horario puntual
 function leerDatosReserva(input: Record<string, unknown>) {
   const matricula = parsearIdNumerico(String(input.doctorId));
@@ -140,9 +111,15 @@ async function crearReserva(req: Request, res: Response) {
 
 function aplicarRango(req: Request, filtro: Record<string, unknown>) {
   if (req.query.desde || req.query.hasta) {
-    const desde = new Date(String(req.query.desde)), hasta = new Date(String(req.query.hasta));
-    if (!Number.isFinite(+desde) || !Number.isFinite(+hasta) || +hasta <= +desde || +hasta - +desde > 100 * 86400000) throw new BadRequestError('Rango inválido (máximo 100 días)');
-    filtro.fechaHoraTurno = { $gte: new Date(+desde - 86400000), $lt: hasta };
+    const desde = new Date(String(req.query.desde));
+    const hasta = new Date(String(req.query.hasta));
+    const milisegundosPorDia = 86_400_000;
+    const duracionRango = hasta.getTime() - desde.getTime();
+    if (!Number.isFinite(duracionRango) || duracionRango <= 0 || duracionRango > 100 * milisegundosPorDia) {
+      throw new BadRequestError('Rango inválido (máximo 100 días)');
+    }
+
+    filtro.fechaHoraTurno = { $gte: new Date(desde.getTime() - milisegundosPorDia), $lt: hasta };
   }
 }
 
@@ -206,7 +183,10 @@ async function findOne(req: Request, res: Response) {
     throw new ForbiddenError('No podés ver un turno que no es tuyo');
   }
 
-  res.status(200).json({ message: 'turno encontrado', data: esDoctorDelTurno ? serializarTurnoParaDoctor(await em.populate(turno, ['usuario'])) : serializarTurno(turno) });
+  const data = esDoctorDelTurno
+    ? serializarTurnoParaDoctor(await em.populate(turno, ['usuario']))
+    : serializarTurno(turno);
+  res.status(200).json({ message: 'turno encontrado', data });
 }
 
 // PATCH /api/turnos/:id/cancelar, tanto el texto libre como el motivo preestablecido
@@ -217,7 +197,11 @@ async function cancelar(req: Request, res: Response) {
   const data = await orm.em.fork().transactional(async tx => {
     const referencia = await tx.findOneOrFail(Turno, { id });
     await bloquearDoctor(tx, referencia.doctor.matricula);
-    const turno = await tx.findOneOrFail(Turno, { id }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true, populate: ['usuario', 'doctor', 'doctor.usuario', 'doctor.especialidades', 'obraSocial', 'motivoCancelacionPreestablecido'] });
+    const turno = await tx.findOneOrFail(Turno, { id }, {
+      lockMode: LockMode.PESSIMISTIC_WRITE,
+      refresh: true,
+      populate: ['usuario', 'doctor', 'doctor.usuario', 'doctor.especialidades', 'obraSocial', 'motivoCancelacionPreestablecido'],
+    });
 
     if (req.usuario?.rol !== 'admin' && turno.usuario.id !== req.usuario?.id) {
       throw new ForbiddenError('No podés cancelar un turno que no es tuyo');
@@ -265,7 +249,11 @@ async function marcarAsistido(req: Request, res: Response) {
   const data = await orm.em.fork().transactional(async tx => {
     const referencia = await tx.findOneOrFail(Turno, { id });
     await bloquearDoctor(tx, referencia.doctor.matricula);
-    const turno = await tx.findOneOrFail(Turno, { id }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true, populate: ['doctor', 'doctor.usuario', 'doctor.especialidades', 'usuario'] });
+    const turno = await tx.findOneOrFail(Turno, { id }, {
+      lockMode: LockMode.PESSIMISTIC_WRITE,
+      refresh: true,
+      populate: ['doctor', 'doctor.usuario', 'doctor.especialidades', 'usuario'],
+    });
     await verificarDoctorDelTurno(req, turno);
 
     if (turno.estado !== 'pendiente') {
@@ -301,5 +289,4 @@ export {
   cancelar,
   marcarAsistido,
   marcarNoAsistidosVencidos,
-  iniciarTareaNoAsistidos,
 };

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-vi.mock('./config.js', () => ({ config: { brevo: {
+vi.mock('../config/config.js', () => ({ config: { brevo: {
   apiKey: 'clave-de-prueba', fromEmail: 'remitente@example.com', fromName: 'Hospital Ripper',
 } } }));
 import { enviarCorreo } from './correo.js';

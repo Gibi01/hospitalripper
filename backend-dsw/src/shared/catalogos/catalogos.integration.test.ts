@@ -2,10 +2,10 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import request from 'supertest';
 
 process.env.NODE_ENV = 'test';
-const { app } = await import('../../dist/app.js');
-const { orm } = await import('../../dist/shared/orm.js');
-const { auth, authPool } = await import('../../dist/shared/auth.js');
-const { Usuario } = await import('../../dist/recursos/usuarios/usuario.entidad.js');
+const { app } = await import('../../../dist/app.js');
+const { orm } = await import('../../../dist/shared/db/orm.js');
+const { auth, authPool } = await import('../../../dist/shared/auth/auth.js');
+const { Usuario } = await import('../../../dist/recursos/usuarios/usuario.entidad.js');
 const marca = Date.now();
 const email = `catalogos.${marca}@example.com`;
 let cookie: string;

@@ -7,10 +7,10 @@ import request from 'supertest';
 import 'dotenv/config';
 
 process.env.NODE_ENV = 'test';
-const { auth, authPool } = await import('../../../dist/shared/auth.js');
+const { auth, authPool } = await import('../../../dist/shared/auth/auth.js');
 
 const { app } = await import('../../../dist/app.js');
-const { orm } = await import('../../../dist/shared/orm.js');
+const { orm } = await import('../../../dist/shared/db/orm.js');
 const { Especialidad } = await import('../../../dist/recursos/especialidad/especialidad.entidad.js');
 const { Doctor } = await import('../../../dist/recursos/doctor/doctor.entidad.js');
 const { Usuario } = await import('../../../dist/recursos/usuarios/usuario.entidad.js');

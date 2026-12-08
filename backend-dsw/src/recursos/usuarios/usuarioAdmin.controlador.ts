@@ -1,9 +1,9 @@
 import type { Request, Response } from 'express';
 import type { FilterQuery } from '@mikro-orm/core';
 import type { RowDataPacket } from 'mysql2';
-import { orm } from '../../shared/orm.js';
-import { authPool } from '../../shared/auth.js';
-import { BadRequestError, NotFoundError } from '../../shared/errores.js';
+import { orm } from '../../shared/db/orm.js';
+import { authPool } from '../../shared/auth/auth.js';
+import { BadRequestError, NotFoundError } from '../../shared/http/errores.js';
 import { Usuario } from './usuario.entidad.js';
 import { Doctor } from '../doctor/doctor.entidad.js';
 import { Turno, type EstadoTurno } from '../turno/turno.entidad.js';

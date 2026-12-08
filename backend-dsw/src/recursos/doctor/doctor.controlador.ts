@@ -1,13 +1,13 @@
 import { Request, Response, NextFunction } from 'express';
 import { fromNodeHeaders } from 'better-auth/node';
-import { auth } from '../../shared/auth.js';
+import { auth } from '../../shared/auth/auth.js';
 import { Doctor } from './doctor.entidad.js';
 import { Agenda } from '../agenda/agenda.entidad.js';
 import { Especialidad } from '../especialidad/especialidad.entidad.js';
 import { Usuario } from '../usuarios/usuario.entidad.js';
-import { orm } from '../../shared/orm.js';
-import { limpiarInput, validarCamposRequeridos, parsearIdNumerico } from '../../shared/validacion.js';
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../shared/errores.js';
+import { orm } from '../../shared/db/orm.js';
+import { limpiarInput, validarCamposRequeridos, parsearIdNumerico } from '../../shared/http/validacion.js';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../shared/http/errores.js';
 
 import { bloquearDoctor } from '../agenda/agenda.servicio.js';
 import { desactivarDoctor } from './baja/desactivarDoctor.js';

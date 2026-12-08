@@ -10,7 +10,7 @@ import {
   actualizarDoctor,
   darDeBajaDoctor,
 } from './doctor.controlador.js';
-import { verificarSesion, autorizarRoles, intentarVerificarSesion } from '../../shared/middlewares/auth.middleware.js';
+import { verificarSesion, autorizarRoles, intentarVerificarSesion } from '../../shared/auth/auth.middleware.js';
 
 export const doctorRouter = Router();
 

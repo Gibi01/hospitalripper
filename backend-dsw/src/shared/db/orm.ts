@@ -1,7 +1,7 @@
 import { MikroORM } from "@mikro-orm/core";
 import { MySqlDriver } from "@mikro-orm/mysql";
 import { SqlHighlighter } from "@mikro-orm/sql-highlighter";
-import { config } from "./config.js";
+import { config } from "../config/config.js";
 
 // en test hay que sacar entitiesTs, sino mikroorm intenta importar los .ts directo y en windows
 // explota con un error de ESM. en dev/prod queda igual, no cambia nada

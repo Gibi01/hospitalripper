@@ -1,5 +1,5 @@
 import { type EntityManager, UniqueConstraintViolationException } from '@mikro-orm/core';
-import { ConflictError } from './errores.js';
+import { ConflictError } from '../http/errores.js';
 
 export async function guardarCatalogo(em: EntityManager) {
   try { await em.flush(); }

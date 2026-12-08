@@ -1,5 +1,5 @@
 import type { EntityManager } from '@mikro-orm/core';
-import { orm } from '../../../shared/orm.js';
+import { orm } from '../../../shared/db/orm.js';
 import { Agenda } from '../../agenda/agenda.entidad.js';
 import { generarIntervalos, MINUTO, seSuperponen } from '../../agenda/horarios.js';
 import type { Doctor } from '../../doctor/doctor.entidad.js';

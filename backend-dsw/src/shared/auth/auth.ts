@@ -3,11 +3,11 @@ import { APIError, createAuthMiddleware, getAuthoritativeSessionFromCtx } from '
 import { admin } from 'better-auth/plugins';
 import { adminAc, userAc } from 'better-auth/plugins/admin/access';
 import { createPool } from 'mysql2/promise';
-import { config } from './config.js';
-import { orm } from './orm.js';
-import { Usuario } from '../recursos/usuarios/usuario.entidad.js';
-import { Doctor } from '../recursos/doctor/doctor.entidad.js';
-import { Turno } from '../recursos/turno/turno.entidad.js';
+import { config } from '../config/config.js';
+import { orm } from '../db/orm.js';
+import { Usuario } from '../../recursos/usuarios/usuario.entidad.js';
+import { Doctor } from '../../recursos/doctor/doctor.entidad.js';
+import { Turno } from '../../recursos/turno/turno.entidad.js';
 
 export const authPool = createPool({
   host: config.db.host, port: config.db.port, database: config.db.name,
