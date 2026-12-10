@@ -17,6 +17,7 @@ import turnoRouter from './recursos/turno/turno.rutas.js';
 import agendaRouter from './recursos/agenda/agenda.rutas.js';
 import obraSocialRouter from './recursos/obraSocial/obraSocial.rutas.js';
 import motivoCancelacionRouter from './recursos/motivoCancelacion/motivoCancelacion.rutas.js';
+import contactoRouter from './recursos/contacto/contacto.rutas.js';
 import { iniciarTareaNoAsistidos } from './recursos/turno/inasistenciaTurno.servicio.js';
 import { iniciarNotificacionesTurnos, despacharNotificacionesTurnos } from './recursos/turno/notificacionTurno.servicio.js';
 
@@ -56,6 +57,7 @@ app.use('/api/turnos', turnoRouter);
 app.use('/api/agendas', agendaRouter);
 app.use('/api/obras-sociales', obraSocialRouter);
 app.use('/api/motivos-cancelacion', motivoCancelacionRouter);
+app.use('/api/contacto', contactoRouter);
 
 app.use(rutaNoEncontrada);
 app.use(manejadorErrores);

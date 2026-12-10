@@ -6,7 +6,7 @@ import { Usuario } from '../usuarios/usuario.entidad.js';
 import { MotivoCancelacion } from '../motivoCancelacion/motivoCancelacion.entidad.js';
 import { orm } from '../../shared/db/orm.js';
 import { limpiarInput, validarCamposRequeridos, parsearIdNumerico } from '../../shared/http/validacion.js';
-import { BadRequestError, ForbiddenError, ConflictError, NotFoundError } from '../../shared/http/errores.js';
+import { BadRequestError, ForbiddenError, ConflictError } from '../../shared/http/errores.js';
 import { marcarNoAsistidosVencidos, MINUTOS_CORTESIA_ASISTENCIA } from './inasistenciaTurno.servicio.js';
 import { encolarNotificacion } from './notificacionTurno.servicio.js';
 
@@ -19,8 +19,6 @@ const em = orm.em;
 const CAMPOS_CREACION = ['doctorId', 'fechaHoraTurno', 'obraSocialId', 'especialidadId'];
 const CAMPOS_REQUERIDOS_CREACION = ['doctorId', 'fechaHoraTurno', 'especialidadId'];
 
-// cancelar un turno no exige nada: tanto el texto libre como el motivo preestablecido
-// (motivoCancelacionPreestablecidoId) son opcionales
 const CAMPOS_CANCELACION = ['motivoCancelacion', 'motivoCancelacionPreestablecidoId'];
 
 function sanitizeTurnoInput(req: Request, res: Response, next: NextFunction) {
@@ -34,7 +32,7 @@ function validarTurnoCreacion(req: Request, res: Response, next: NextFunction) {
 }
 
 function sanitizeCancelacionInput(req: Request, res: Response, next: NextFunction) {
-  req.body.sanitizedInput = limpiarInput(req.body, CAMPOS_CANCELACION);
+  req.body = { sanitizedInput: limpiarInput(req.body ?? {}, CAMPOS_CANCELACION) };
   next();
 }
 
@@ -189,8 +187,7 @@ async function findOne(req: Request, res: Response) {
   res.status(200).json({ message: 'turno encontrado', data });
 }
 
-// PATCH /api/turnos/:id/cancelar, tanto el texto libre como el motivo preestablecido
-// son opcionales
+// PATCH /api/turnos/:id/cancelar requiere exactamente un motivo.
 async function cancelar(req: Request, res: Response) {
   const id = parsearIdNumerico(req.params.id);
   // El usuario se carga para preparar el correo; la respuesta sigue usando serializarTurno.
@@ -212,19 +209,36 @@ async function cancelar(req: Request, res: Response) {
 
     if (turno.fechaHoraTurno <= new Date()) throw new ConflictError('No se puede cancelar un turno pasado');
     const { motivoCancelacion, motivoCancelacionPreestablecidoId } = req.body.sanitizedInput as {
-      motivoCancelacion?: string;
+      motivoCancelacion?: unknown;
       motivoCancelacionPreestablecidoId?: unknown;
     };
 
+    const tieneTexto = motivoCancelacion !== undefined;
+    const tieneId = motivoCancelacionPreestablecidoId !== undefined;
+    if (tieneTexto === tieneId) {
+      throw new BadRequestError('Elegí un motivo de la lista o escribí un motivo personalizado');
+    }
+
+    if (tieneTexto) {
+      const texto = typeof motivoCancelacion === 'string' ? motivoCancelacion.trim() : '';
+      if (!texto || texto.length > 255) {
+        throw new BadRequestError('El motivo personalizado debe tener entre 1 y 255 caracteres');
+      }
+      turno.motivoCancelacion = texto;
+      turno.motivoCancelacionPreestablecido = undefined;
+    } else {
+      const idMotivo = typeof motivoCancelacionPreestablecidoId === 'string' && /^\d+$/.test(motivoCancelacionPreestablecidoId)
+        ? Number(motivoCancelacionPreestablecidoId)
+        : motivoCancelacionPreestablecidoId;
+      if (typeof idMotivo !== 'number' || !Number.isSafeInteger(idMotivo) || idMotivo <= 0) {
+        throw new BadRequestError('El motivo de cancelación seleccionado no es válido');
+      }
+      turno.motivoCancelacionPreestablecido = await tx.findOneOrFail(MotivoCancelacion, { id: idMotivo });
+      turno.motivoCancelacion = undefined;
+    }
+
     turno.estado = 'cancelado';
     turno.fechaHoraCancelacion = new Date();
-    if (motivoCancelacion) {
-      turno.motivoCancelacion = motivoCancelacion;
-    }
-    if (motivoCancelacionPreestablecidoId !== undefined) {
-      const idMotivo = parsearIdNumerico(String(motivoCancelacionPreestablecidoId));
-      turno.motivoCancelacionPreestablecido = await tx.findOneOrFail(MotivoCancelacion, { id: idMotivo });
-    }
 
     if (req.usuario?.id === turno.usuario.id) {
       encolarNotificacion(tx, turno, 'cancelado');

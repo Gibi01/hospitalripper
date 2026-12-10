@@ -35,6 +35,9 @@ export class Doctor {
   @Property({ length: 500, nullable: true })
   descripcion?: string | null;
 
+  @Property({ length: 3, nullable: true })
+  tratamiento?: 'Dr' | 'Dra' | null;
+
   @Property({ default: 0 })
   versionAgenda: number = 0;
 }

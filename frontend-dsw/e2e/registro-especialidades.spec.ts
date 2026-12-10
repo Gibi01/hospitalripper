@@ -30,7 +30,7 @@ test('el registro exitoso inicia sesión sin pedir otro login', async ({ page })
   await page.getByLabel('Contraseña', { exact: true }).fill('12345678');
   await page.getByLabel('Confirmar contraseña', { exact: true }).fill('12345678');
   await page.getByRole('button', { name: 'Registrarme', exact: true }).click();
-  await expect(page).toHaveURL('http://localhost:5173/');
+  await expect(page).toHaveURL('/');
   await expect(page.getByRole('img', { name: 'Ana Test' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('img', { name: 'Ana Test' })).toBeVisible();

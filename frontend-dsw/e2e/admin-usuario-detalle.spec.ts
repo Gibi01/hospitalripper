@@ -25,6 +25,7 @@ for (const width of [390, 1440]) {
     await page.getByRole('button', { name: 'Página siguiente' }).click();
     await page.getByRole('link', { name: 'Ver perfil', exact: true }).first().click();
     await expect(page.getByText('32456789')).toBeVisible();
+    await expect(page.getByText('32456789').locator('..')).toHaveCSS('border-bottom-color', 'rgb(115, 113, 122)');
     await expect(page.getByText('Dado de baja', { exact: true })).toBeVisible();
     await page.screenshot({ path: info.outputPath('perfil.png'), fullPage: true });
     await page.getByRole('link', { name: /Volver a usuarios/ }).click();
@@ -44,6 +45,11 @@ for (const width of [390, 1440]) {
     await page.getByRole('button', { name: 'Calendario', exact: true }).click();
     const evento = width < 600 ? page.getByRole('button', { name: /Mario López.*Ver detalle/ }) : page.locator('.fc-event');
     await expect(evento).toContainText('Mario López');
+    if (width >= 600) {
+      const hoy = page.locator('.fc-timegrid-col.fc-day-today');
+      await evento.hover();
+      await expect(hoy).toHaveCSS('background-color', 'rgb(232, 229, 232)');
+    }
     await expect(page.locator('.fc-event-draggable')).toHaveCount(0);
     await evento.click();
     await expect(page.getByRole('dialog')).toContainText('Mario López');
@@ -61,6 +67,6 @@ test('un paciente no puede abrir directamente la ficha administrativa', async ({
   let consulto = false;
   await page.route('**/api/usuarios/2/perfil-admin', r => { consulto = true; return r.fulfill({ status: 403 }); });
   await page.goto('/admin/usuarios/2?tab=turnos');
-  await expect(page).toHaveURL('http://localhost:5173/');
+  await expect(page).toHaveURL('/');
   expect(consulto).toBe(false);
 });

@@ -18,7 +18,7 @@ for (const especialidad of [false, true]) {
     await page.goto(especialidad ? '/especialidades/1/turnos' : '/doctores/700001');
     await page.getByRole('button', { name: '09:00', exact: true }).click();
     await page.getByRole('button', { name: 'Continuar' }).click();
-    if (especialidad) await page.getByRole('button', { name: /Dr\.\/Dra\. Martín López/ }).click();
+    if (especialidad) await page.getByRole('button', { name: /Martín López/ }).click();
     await page.getByRole('combobox').click();
     await page.getByRole('option', { name: 'Sin obra social', exact: true }).click();
     await page.getByRole('button', { name: 'Confirmar', exact: true }).click();
@@ -30,7 +30,7 @@ for (const especialidad of [false, true]) {
   });
 }
 
-for (const width of [390, 1440]) {
+for (const width of [320, 390, 760, 1440]) {
   test(`agenda de 24 horas agrupada y continuación nocturna a ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.clock.setFixedTime(new Date('2030-11-02T12:00:00-03:00'));
@@ -45,6 +45,17 @@ for (const width of [390, 1440]) {
     });
     await page.goto('/doctores/700001');
     await page.getByRole('gridcell', { name: '3', exact: true }).click();
+    const calendario = await page.getByRole('grid').boundingBox();
+    const tituloHorario = await page.getByRole('heading', { name: '2. Elegí un horario' }).boundingBox();
+    const controlesMes = await page.getByRole('button', { name: 'Next month' }).boundingBox();
+    const mesAnterior = await page.getByRole('button', { name: 'Previous month' }).boundingBox();
+    expect(controlesMes!.height).toBeLessThanOrEqual(40);
+    expect(mesAnterior!.x + mesAnterior!.width).toBeLessThanOrEqual(controlesMes!.x);
+    if (width < 600) {
+      expect(tituloHorario!.y - (calendario!.y + calendario!.height)).toBeLessThanOrEqual(28);
+    } else {
+      expect(tituloHorario!.x).toBeGreaterThanOrEqual(calendario!.x + calendario!.width);
+    }
     await expect(page.getByRole('button', { name: /Madrugada/ })).toContainText('18 disponibles');
     await expect(page.getByRole('button', { name: /^\d\d:\d\d$/ })).toHaveCount(width < 600 ? 6 : 18);
     await page.getByRole('button', { name: /Mañana/ }).click();
@@ -58,5 +69,6 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole('button', { name: /Madrugada/ })).toContainText('2 disponibles');
     await expect(page.getByRole('button', { name: '00:00', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '23:40', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Mañana|Tarde|Noche/ })).toHaveCount(0);
   });
 }

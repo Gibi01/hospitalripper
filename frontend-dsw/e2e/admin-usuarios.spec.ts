@@ -15,7 +15,8 @@ test.beforeEach(async ({ page }) => {
 test('navega desde el menú y combina búsqueda, rol, estado y orden', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  await page.getByRole('link', { name: 'Ver usuarios' }).click();
+  await page.getByRole('button', { name: 'Administración', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Ver usuarios', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Ver usuarios' })).toBeVisible();
   const filas = page.getByRole('table').getByRole('row');
   await expect(filas.nth(1)).toContainText('Zoe');
@@ -63,6 +64,6 @@ test('muestra el error y permite reintentar', async ({ page }) => {
 test('un paciente no tiene enlace ni acceso directo', async ({ page }) => {
   await page.route('**/api/usuarios/me', route => route.fulfill({ json: { data: { id: 9, nombre: 'Paciente', apellido: 'Test', rol: 'paciente' } } }));
   await page.goto('/admin/usuarios');
-  await expect(page).toHaveURL('http://localhost:5173/');
+  await expect(page).toHaveURL('/');
   await expect(page.getByRole('link', { name: 'Ver usuarios' })).toHaveCount(0);
 });

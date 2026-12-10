@@ -55,7 +55,7 @@ for (const tipo of ['doctor', 'especialidad']) {
       const avatar = doctores.getByRole('img', { name: 'Ana Test' });
       await expect(avatar).toHaveAttribute('src', doctor.foto);
       await expect.poll(() => avatar.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-      await doctores.getByRole('button', { name: /Dr\.\/Dra\. Ana Test/ }).click();
+      await doctores.getByRole('button', { name: /Ana Test/ }).click();
     }
     await expect(page).toHaveURL(/\/registro$/);
     await expect(page.getByText('Creá una cuenta para reservar un turno.')).toBeVisible();

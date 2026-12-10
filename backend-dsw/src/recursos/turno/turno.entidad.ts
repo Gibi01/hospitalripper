@@ -49,8 +49,7 @@ export class Turno {
   @Property({ nullable: true })
   motivoCancelacion?: string;
 
-  // motivo elegido de la lista que carga el admin, como mucho uno (a diferencia del texto
-  // libre de arriba, este es opcional y de seleccion unica)
+  // Motivo del catálogo, excluyente con el texto libre.
   @ManyToOne(() => MotivoCancelacion, { nullable: true })
   motivoCancelacionPreestablecido?: MotivoCancelacion;
 }

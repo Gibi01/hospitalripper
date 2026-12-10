@@ -46,7 +46,7 @@ async function findOne(req: Request, res: Response) {
     doctores: especialidad.doctores
       .getItems()
       .filter((d) => d.activo)
-      .map((d) => ({ matricula: d.matricula, nombre: d.usuario.nombre, apellido: d.usuario.apellido })),
+      .map((d) => ({ matricula: d.matricula, nombre: d.usuario.nombre, apellido: d.usuario.apellido, tratamiento: d.tratamiento ?? null })),
   };
   res.status(200).json({ message: 'encontrada especialidad', data });
 }

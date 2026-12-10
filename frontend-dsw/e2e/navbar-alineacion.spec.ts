@@ -11,6 +11,8 @@ for (const rol of ['invitado', 'paciente', 'doctor', 'admin']) {
       await page.route('**/api/especialidades?conMedicosActivos=true', route => route.fulfill({ json: { data: [] } }));
       await page.goto('/');
       const banner = page.getByRole('banner');
+      await expect(banner).toHaveCSS('background-color', 'rgb(32, 33, 38)');
+      await expect(banner).toHaveCSS('color', 'rgb(255, 255, 255)');
       await expect(banner.getByRole('button', { name: rol === 'invitado' ? 'Iniciar sesión' : 'Ana Test', exact: true })).toBeVisible();
       const bounds = (await banner.boundingBox())!;
       const centro = bounds.y + bounds.height / 2;
@@ -51,6 +53,15 @@ for (const rol of ['invitado', 'paciente', 'doctor', 'admin']) {
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       if (width === 1335 || width === 390) await banner.screenshot({ path: testInfo.outputPath(`navbar-${rol}-${width}.png`) });
+      if (width === 390) {
+        const pie = page.getByRole('contentinfo');
+        await expect(pie).toHaveCSS('background-color', 'rgb(32, 33, 38)');
+        await expect(pie.getByRole('link')).toHaveCount(3);
+        await pie.getByRole('link', { name: 'Contacto', exact: true }).click();
+        await expect(page.getByRole('heading', { name: 'Contacto', exact: true })).toBeVisible();
+        await expect(pie).toHaveCount(1);
+        await expect(pie.getByRole('link')).toHaveCount(3);
+      }
     });
   }
 }

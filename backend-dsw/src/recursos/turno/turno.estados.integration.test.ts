@@ -18,6 +18,7 @@ const { Agenda } = await import('../../../dist/recursos/agenda/agenda.entidad.js
 const { Turno } = await import('../../../dist/recursos/turno/turno.entidad.js');
 const { NotificacionTurno } = await import('../../../dist/recursos/turno/notificacionTurno.entidad.js');
 const { ObraSocial } = await import('../../../dist/recursos/obraSocial/obraSocial.entidad.js');
+const { MotivoCancelacion } = await import('../../../dist/recursos/motivoCancelacion/motivoCancelacion.entidad.js');
 
 const sufijo = Date.now();
 const MATRICULA = 900000 + (sufijo % 1000);
@@ -59,6 +60,7 @@ async function limpiar() {
   await em.nativeDelete(Usuario, { email: { $in: [EMAIL_DOCTOR, EMAIL_PACIENTE, EMAIL_ADMIN] } });
   await em.nativeDelete(Especialidad, { descripcionEsp: `Especialidad test ${sufijo}` });
   await em.nativeDelete(ObraSocial, { nombre: `Obra social test ${sufijo}` });
+  await em.nativeDelete(MotivoCancelacion, { descripcion: `Motivo test ${sufijo}` });
 }
 
 beforeAll(async () => {
@@ -88,6 +90,7 @@ describe('Doctor como usuario + estados de turno', () => {
       .set('Cookie', `${cookieAdmin}`)
       .send({
         matricula: MATRICULA,
+        tratamiento: 'Dr',
         nombre: 'Raiden',
         apellido: 'Test',
         email: EMAIL_DOCTOR,
@@ -97,6 +100,7 @@ describe('Doctor como usuario + estados de turno', () => {
       });
     expect(resDoctor.status).toBe(201);
     expect(resDoctor.body.data.activo).toBe(true);
+    expect(resDoctor.body.data.tratamiento).toBe('Dr');
     expect(resDoctor.body.data.password).toBeUndefined();
   });
 
@@ -121,6 +125,8 @@ describe('Doctor como usuario + estados de turno', () => {
     expect(res.status).toBe(200);
     expect(res.body.user.role).toBe('doctor');
     cookieDoctor = res.headers['set-cookie'][0].split(';')[0];
+    const propio = await request(app).get('/api/doctores/mios').set('Cookie', cookieDoctor);
+    expect(propio.body.data.tieneAgenda).toBe(false);
   });
 
   it('el doctor puede crear su propia agenda, pero no la de otro doctor', async () => {
@@ -131,6 +137,8 @@ describe('Doctor como usuario + estados de turno', () => {
       .send({ doctorId: MATRICULA, diaSemana, horaInicio: '08:00', horaFin: '12:00', duracionTurnoMinutos: 30 });
     expect(resPropia.status).toBe(201);
     agendaId = resPropia.body.data.id;
+    const propio = await request(app).get('/api/doctores/mios').set('Cookie', cookieDoctor);
+    expect(propio.body.data.tieneAgenda).toBe(true);
 
     const publica = await request(app).get('/api/doctores');
     expect(publica.status).toBe(200);
@@ -289,6 +297,75 @@ describe('Doctor como usuario + estados de turno', () => {
       .set('Cookie', cookiePaciente);
     expect(filtrados.status).toBe(200);
     expect(filtrados.body.data).toEqual([]);
+  });
+
+  it('solo el doctor puede guardar la descripción de su perfil', async () => {
+    const ruta = '/api/doctores/mios/descripcion';
+    for (const cookie of [cookieAdmin, cookiePaciente]) {
+      expect((await request(app).patch(ruta).set('Cookie', cookie).send({ descripcion: 'Ajena' })).status).toBe(403);
+    }
+    const descripcion = 'Consultas de clínica médica';
+    const propia = await request(app).patch(ruta).set('Cookie', cookieDoctor)
+      .send({ descripcion, matricula: MATRICULA + 1 });
+    expect(propia.status).toBe(200);
+    const admin = await request(app).patch(`/api/doctores/${MATRICULA}`).set('Cookie', cookieAdmin)
+      .send({ descripcion: 'Ajena' });
+    expect(admin.body.data.descripcion).toBe(descripcion);
+    const ficha = await request(app).get(`/api/doctores/${MATRICULA}`);
+    expect(ficha.body.data.descripcion).toBe(descripcion);
+  });
+
+  it('el doctor puede cambiar sus especialidades desde el perfil', async () => {
+    const ruta = '/api/doctores/mios/especialidades';
+    const cambiar = (cookie: string, especialidadIds: number[]) =>
+      request(app).patch(ruta).set('Cookie', cookie).send({ especialidadIds });
+    expect((await cambiar(cookiePaciente, [idEspecialidad])).status).toBe(403);
+    expect((await cambiar(cookieDoctor, [-1])).status).toBe(400);
+    expect((await cambiar(cookieDoctor, [])).body.data).toEqual([]);
+    const restauradas = await cambiar(cookieDoctor, [idEspecialidad]);
+    expect(restauradas.status).toBe(200);
+    expect(restauradas.body.data).toMatchObject([{ idEspecialidad }]);
+  });
+
+  it('guarda los datos personales y profesionales del médico en una sola actualización', async () => {
+    const doctor = await orm.em.fork().findOneOrFail(Doctor, { matricula: MATRICULA });
+    const ruta = `/api/usuarios/${doctor.usuario.id}`;
+    const datos = { direccion: 'La Rioja 123', profesional: { descripcion: '  Medicina preventiva  ', especialidadIds: [idEspecialidad] } };
+    await request(app).patch(ruta).set('Cookie', cookieAdmin).send(datos).expect(403);
+    await request(app).patch(ruta).set('Cookie', cookieDoctor)
+      .send({ ...datos, profesional: { ...datos.profesional, especialidadIds: [-1] } }).expect(400);
+    const respuesta = await request(app).patch(ruta).set('Cookie', cookieDoctor).send(datos).expect(200);
+    expect(respuesta.body.data.direccion).toBe(datos.direccion);
+    const propio = await request(app).get('/api/doctores/mios').set('Cookie', cookieDoctor).expect(200);
+    expect(propio.body.data).toMatchObject({
+      descripcion: 'Medicina preventiva',
+      especialidades: [{ idEspecialidad }],
+    });
+  });
+
+  it('exige un motivo y guarda solo la variante elegida al cancelar', async () => {
+    const catalogo = await request(app).post('/api/motivos-cancelacion').set('Cookie', cookieAdmin)
+      .send({ descripcion: `Motivo test ${sufijo}` });
+    expect(catalogo.status).toBe(201);
+    const preestablecido = { motivoCancelacionPreestablecidoId: catalogo.body.data.id };
+    const personalizado = { motivoCancelacion: '  Surgió un imprevisto  ' };
+    const { fecha } = fechaManana();
+
+    for (const motivo of [preestablecido, personalizado]) {
+      const disponible = await request(app).get(`/api/turnos/disponibilidad?doctorId=${MATRICULA}&fecha=${fecha}`);
+      const reserva = await request(app).post('/api/turnos').set('Cookie', cookiePaciente)
+        .send({ doctorId: MATRICULA, fechaHoraTurno: disponible.body.data[0], especialidadId: idEspecialidad, obraSocialId: idObraSocial });
+      expect(reserva.status).toBe(201);
+      const ruta = `/api/turnos/${reserva.body.data.id}/cancelar`;
+      for (const invalido of [{}, { motivoCancelacion: '  ' }, { ...preestablecido, ...personalizado }]) {
+        expect((await request(app).patch(ruta).set('Cookie', cookiePaciente).send(invalido)).status).toBe(400);
+      }
+      const cancelado = await request(app).patch(ruta).set('Cookie', cookiePaciente).send(motivo);
+      expect(cancelado.status).toBe(200);
+      expect(cancelado.body.data).toMatchObject(motivo === preestablecido
+        ? { estado: 'cancelado', motivoCancelacion: null, motivoCancelacionPreestablecido: { id: catalogo.body.data.id } }
+        : { estado: 'cancelado', motivoCancelacion: 'Surgió un imprevisto', motivoCancelacionPreestablecido: null });
+    }
   });
 
   it('el doctor ve en "atiendo" los turnos pendientes con los datos del paciente', async () => {

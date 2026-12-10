@@ -27,9 +27,5 @@ export const config = {
     secret: requireEnv('BETTER_AUTH_SECRET'),
     origin: process.env.APP_ORIGIN ?? 'http://localhost:5173',
   },
-  brevo: {
-    apiKey: process.env.BREVO_API_KEY,
-    fromEmail: process.env.BREVO_FROM_EMAIL,
-    fromName: process.env.BREVO_FROM_NAME || 'Hospital Ripper',
-  },
+  contactoEmail: process.env.CONTACTO_EMAIL,
 };

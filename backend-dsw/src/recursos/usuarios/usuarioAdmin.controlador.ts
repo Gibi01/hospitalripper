@@ -76,7 +76,7 @@ export async function historialAdmin(req: Request, res: Response) {
     especialidad: t.especialidad ?? null,
     obraSocial: t.obraSocial ? { id: t.obraSocial.id, nombre: t.obraSocial.nombre } : null,
     paciente: { id: t.usuario.id, nombre: t.usuario.nombre, apellido: t.usuario.apellido, dni: t.usuario.dni ?? null, email: t.usuario.email, telefonoCelular: t.usuario.telefonoCelular ?? null },
-    doctor: { matricula: t.doctor.matricula, nombre: t.doctor.usuario.nombre, apellido: t.doctor.usuario.apellido, activo: t.doctor.activo,
+    doctor: { matricula: t.doctor.matricula, nombre: t.doctor.usuario.nombre, apellido: t.doctor.usuario.apellido, tratamiento: t.doctor.tratamiento ?? null, activo: t.doctor.activo,
       especialidades: t.doctor.especialidades.getItems().map(e => ({ idEspecialidad: e.idEspecialidad, descripcionEsp: e.descripcionEsp })) },
   })) } });
 }

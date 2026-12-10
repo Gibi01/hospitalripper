@@ -1,10 +1,9 @@
 import { type EntityManager } from '@mikro-orm/core';
 import { orm } from '../../shared/db/orm.js';
-import { config } from '../../shared/config/config.js';
 import { Turno } from './turno.entidad.js';
 import { NotificacionTurno, type TipoNotificacionTurno } from './notificacionTurno.entidad.js';
 
-import { enviarCorreo } from '../../shared/correo/correo.js';
+import { obtenerTransporteCorreo, type TransporteCorreo } from '../../shared/correo/correo.js';
 const MINUTO = 60_000;
 const ZONA_HORARIA = 'America/Argentina/Buenos_Aires';
 
@@ -17,7 +16,9 @@ function fechaLegible(fecha: Date): string {
 }
 
 function contenido(turno: Turno, tipo: Exclude<TipoNotificacionTurno, 'recordatorio'>): { asunto: string; texto: string } {
-  const profesional = `Dr./Dra. ${turno.doctor.usuario.nombre} ${turno.doctor.usuario.apellido}`;
+  const { usuario, tratamiento } = turno.doctor;
+  const nombreCompleto = `${usuario.nombre} ${usuario.apellido}`;
+  const profesional = tratamiento ? `${tratamiento}. ${nombreCompleto}` : nombreCompleto;
   const detalle = `Turno del ${fechaLegible(turno.fechaHoraTurno)} con ${profesional}.`;
   switch (tipo) {
     case 'asistido':
@@ -25,7 +26,7 @@ function contenido(turno: Turno, tipo: Exclude<TipoNotificacionTurno, 'recordato
     case 'no_asistido':
       return { asunto: 'Tu turno fue marcado como no asistido', texto: `Hola ${turno.usuario.nombre}: tu turno fue marcado como no asistido. ${detalle}` };
     case 'cancelado':
-      return { asunto: 'Confirmación de cancelación de turno', texto: `Hola ${turno.usuario.nombre}: tu turno fue cancelado. ${detalle} Motivo: ${turno.motivoCancelacion || 'Cancelación solicitada'}.` };
+      return { asunto: 'Confirmación de cancelación de turno', texto: `Hola ${turno.usuario.nombre}: tu turno fue cancelado. ${detalle} Motivo: ${turno.motivoCancelacion || turno.motivoCancelacionPreestablecido?.descripcion || 'Cancelación solicitada'}.` };
   }
 }
 
@@ -45,9 +46,7 @@ export function encolarNotificacion(em: EntityManager, turno: Turno, tipo: Exclu
   });
 }
 
-async function procesarNotificaciones(): Promise<void> {
-  if (!config.brevo.apiKey || !config.brevo.fromEmail) return;
-
+async function procesarNotificaciones(enviarCorreo: TransporteCorreo): Promise<void> {
   const ahora = new Date();
   const em = orm.em.fork();
   const trabajos = await em.find(NotificacionTurno, {
@@ -98,14 +97,12 @@ async function procesarNotificaciones(): Promise<void> {
 
 let ejecutando = false;
 
-// Los recordatorios anticipados se retiraron: Render Free suspende el proceso
-// sin tráfico y no garantiza ejecutar tareas a una hora determinada.
-// La cola de cambios de estado se conserva y se retoma al despertar.
 export async function despacharNotificacionesTurnos(): Promise<void> {
-  if (ejecutando || !config.brevo.apiKey || !config.brevo.fromEmail) return;
+  const enviarCorreo = obtenerTransporteCorreo();
+  if (ejecutando || !enviarCorreo) return;
   ejecutando = true;
   try {
-    await procesarNotificaciones();
+    await procesarNotificaciones(enviarCorreo);
   } catch (error) {
     console.error('Error procesando notificaciones de turnos', error);
   } finally {
@@ -114,8 +111,8 @@ export async function despacharNotificacionesTurnos(): Promise<void> {
 }
 
 export function iniciarNotificacionesTurnos(): void {
-  if (!config.brevo.apiKey || !config.brevo.fromEmail) {
-    console.warn('Correos desactivados: configurá BREVO_API_KEY y BREVO_FROM_EMAIL');
+  if (!obtenerTransporteCorreo()) {
+    console.warn('Correos desactivados: no hay un proveedor configurado');
     return;
   }
   void despacharNotificacionesTurnos();

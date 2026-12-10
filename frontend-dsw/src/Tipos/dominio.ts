@@ -16,6 +16,13 @@ export interface Doctor {
   descripcion?: string | null;
   especialidades?: Especialidad[];
   activo?: boolean;
+  tratamiento?: 'Dr' | 'Dra' | null;
+  tieneAgenda?: boolean;
+}
+
+export function nombreProfesional(doctor: Pick<Doctor, 'nombre' | 'apellido' | 'tratamiento'>): string {
+  const nombreCompleto = `${doctor.nombre} ${doctor.apellido}`;
+  return doctor.tratamiento ? `${doctor.tratamiento}. ${nombreCompleto}` : nombreCompleto;
 }
 
 export interface ObraSocial {

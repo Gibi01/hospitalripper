@@ -1,33 +1,42 @@
-import AdminUsuarioDetalle from './Paginas/AdminUsuarioDetalle';
-import AdminAgendas from './Paginas/AdminAgendas';
+import AdminUsuarioDetalle from './Paginas/administracion/usuarios/AdminUsuarioDetalle';
+import AdminAgendas from './Paginas/administracion/AdminAgendas';
 import { Routes, Route } from "react-router-dom";
 
-import Inicio from "./Paginas/Inicio";
-import Doctores from "./Paginas/doctores";
-import DoctorDetalle from "./Paginas/DoctorDetalle";
-import Especialidades from "./Paginas/Especialidades";
-import EspecialidadTurnos from "./Paginas/EspecialidadTurnos";
-import Registro from "./Paginas/Registro";
-import Login from "./Paginas/Login";
-import RecuperarPassword from "./Paginas/RecuperarPassword";
-import MisTurnos from "./Paginas/MisTurnos";
-import TurnosPacientes from "./Paginas/TurnosPacientes";
-import MiAgenda from "./Paginas/MiAgenda";
-import Perfil from "./Paginas/Perfil";
-import AdminCargaDatos from "./Paginas/AdminCargaDatos";
-import AdminModificarDatos from "./Paginas/AdminModificarDatos";
-import AdminUsuarios from './Paginas/AdminUsuarios';
-import RutaPrivada from "./Componentes/RutaPrivada";
-import RutaAdmin from "./Componentes/RutaAdmin";
-import RutaDoctor from "./Componentes/RutaDoctor";
+import Inicio from "./Paginas/publicas/Inicio";
+import Contacto from "./Paginas/publicas/Contacto";
+import TrabajaConNosotros from './Paginas/publicas/TrabajaConNosotros';
+import Doctores from "./Paginas/doctores/Doctores";
+import DoctorDetalle from "./Paginas/doctores/DoctorDetalle";
+import Especialidades from "./Paginas/publicas/Especialidades";
+import EspecialidadTurnos from "./Paginas/turnos/EspecialidadTurnos";
+import Registro from "./Paginas/autenticacion/Registro";
+import Login from "./Paginas/autenticacion/Login";
+import RecuperarPassword from "./Paginas/autenticacion/RecuperarPassword";
+import MisTurnos from "./Paginas/turnos/MisTurnos";
+import TurnosPacientes from "./Paginas/turnos/TurnosPacientes";
+import MiAgenda from "./Paginas/doctores/MiAgenda";
+import Perfil from "./Paginas/cuenta/Perfil";
+import AdminCargaDatos from "./Paginas/administracion/AdminCargaDatos";
+import AdminModificarDatos from "./Paginas/administracion/AdminModificarDatos";
+import AdminUsuarios from './Paginas/administracion/usuarios/AdminUsuarios';
+import RutaPrivada from "./Componentes/navegacion/RutaPrivada";
+import MarcoAdmin from './Componentes/navegacion/MarcoAdmin';
+import RutaAdmin from "./Componentes/navegacion/RutaAdmin";
+import RutaDoctor from "./Componentes/navegacion/RutaDoctor";
 
 function App() {
   return (
     <Routes>
-      <Route path="/admin/agendas" element={<RutaAdmin><AdminAgendas /></RutaAdmin>} />
-      <Route path="/admin/usuarios/:id" element={<RutaAdmin><AdminUsuarioDetalle /></RutaAdmin>} />
-      <Route path="/admin/usuarios" element={<RutaAdmin><AdminUsuarios /></RutaAdmin>} />
+      <Route element={<RutaAdmin><MarcoAdmin /></RutaAdmin>}>
+        <Route path="/admin/agendas" element={<AdminAgendas />} />
+        <Route path="/admin/usuarios/:id" element={<AdminUsuarioDetalle />} />
+        <Route path="/admin/usuarios" element={<AdminUsuarios />} />
+        <Route path="/admin/carga" element={<AdminCargaDatos />} />
+        <Route path="/admin/modificar" element={<AdminModificarDatos />} />
+      </Route>
       <Route path="/" element={<Inicio />} />
+      <Route path="/contacto" element={<Contacto />} />
+      <Route path="/trabaja-con-nosotros" element={<TrabajaConNosotros />} />
       <Route path="/reserva" element={<Especialidades />} />
       <Route path="/doctores" element={<Doctores />} />
       <Route path="/doctores/:matricula" element={<DoctorDetalle />} />
@@ -66,22 +75,6 @@ function App() {
           <RutaPrivada>
             <Perfil />
           </RutaPrivada>
-        }
-      />
-      <Route
-        path="/admin/carga"
-        element={
-          <RutaAdmin>
-            <AdminCargaDatos />
-          </RutaAdmin>
-        }
-      />
-      <Route
-        path="/admin/modificar"
-        element={
-          <RutaAdmin>
-            <AdminModificarDatos />
-          </RutaAdmin>
         }
       />
     </Routes>

@@ -15,10 +15,11 @@ test('un usuario inicia sesión y recupera su perfil al recargar', async ({ page
     json: { message: 'tu perfil', data: { id: 1, nombre: 'Ana', apellido: 'Test', email: user.email, rol: 'paciente' } },
   }));
   await page.goto('/login');
+  await expect(page.getByText('Tu cuenta de Hospital Ripper', { exact: true })).toBeVisible();
   await page.getByLabel('Email').fill(user.email);
   await page.getByLabel('Contraseña', { exact: true }).fill('secreta123');
   await page.getByRole('button', { name: 'Ingresar' }).click();
-  await expect(page).toHaveURL('http://localhost:5173/');
+  await expect(page).toHaveURL('/');
   await expect(page.getByRole('img', { name: 'Ana Test' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('img', { name: 'Ana Test' })).toBeVisible();

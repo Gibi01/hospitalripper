@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { fromNodeHeaders } from 'better-auth/node';
+import type { EntityManager } from '@mikro-orm/core';
 import { auth } from '../../shared/auth/auth.js';
 import { Doctor } from './doctor.entidad.js';
 import { Agenda } from '../agenda/agenda.entidad.js';
@@ -23,6 +24,7 @@ const CAMPOS_ALTA = [
   'password',
   'dni',
   'especialidadIds',
+  'tratamiento',
 ];
 const CAMPOS_REQUERIDOS_ALTA = ['matricula', 'nombre', 'apellido', 'email', 'password', 'dni'];
 
@@ -59,6 +61,7 @@ function serializarDoctor(doctor: Doctor) {
     email: usuario.email,
     foto: usuario.foto ?? null,
     descripcion: doctor.descripcion ?? null,
+    tratamiento: doctor.tratamiento ?? null,
     especialidades: especialidades.map((e) => ({
       idEspecialidad: e.idEspecialidad,
       descripcionEsp: e.descripcionEsp,
@@ -77,14 +80,10 @@ async function resolverDoctorDelUsuario(usuarioId: number): Promise<Doctor> {
 
 async function listarDoctores(req: Request, res: Response) {
   const filtro: Record<string, unknown> = {};
-  // el admin ve tambien los dados de baja (para poder reactivarlos), el resto (paciente,
-  // doctor o sin sesion) solo ve los activos
-  const esCatalogo = req.usuario?.rol !== 'admin' || req.query.conAgenda === 'true';
-  if (esCatalogo) {
+  if (req.usuario?.rol !== 'admin' || req.query.conAgenda === 'true') {
     filtro.activo = true;
-    // Para reservar, el doctor debe tener al menos un bloque semanal creado.
     const agendas = await em.find(Agenda, {}, { fields: ['doctor'] });
-    filtro.matricula = { $in: [...new Set(agendas.map((agenda) => agenda.doctor.matricula))] };
+    filtro.matricula = { $in: [...new Set(agendas.map(agenda => agenda.doctor.matricula))] };
   }
   const doctores = await em.find(Doctor, filtro, { populate: ['usuario', 'especialidades'] });
   res.status(200).json({ message: 'encontrados todos los doctores', data: doctores.map(serializarDoctor) });
@@ -102,22 +101,53 @@ async function obtenerDoctorPorMatricula(req: Request, res: Response) {
 // GET /api/doctores/mios, el doctor logueado consulta su propio registro (matricula, etc)
 async function obtenerMisDatosDoctor(req: Request, res: Response) {
   const doctor = await resolverDoctorDelUsuario(req.usuario!.id);
-  res.status(200).json({ message: 'tu registro de doctor', data: serializarDoctor(doctor) });
+  const tieneAgenda = await em.count(Agenda, { doctor }) > 0;
+  res.status(200).json({ message: 'tu registro de doctor', data: { ...serializarDoctor(doctor), tieneAgenda } });
 }
 
-async function actualizarMiDescripcion(req: Request, res: Response) {
-  const descripcion = req.body?.descripcion;
+export function validarDescripcion(descripcion: unknown): string | null {
   if (typeof descripcion !== 'string' || descripcion.trim().length > 500) {
     throw new BadRequestError('La descripción debe tener como máximo 500 caracteres');
   }
+  return descripcion.trim() || null;
+}
+
+async function actualizarMiDescripcion(req: Request, res: Response) {
+  const descripcion = validarDescripcion(req.body?.descripcion);
   const doctor = await resolverDoctorDelUsuario(req.usuario!.id);
-  doctor.descripcion = descripcion.trim() || null;
+  doctor.descripcion = descripcion;
   await em.flush();
   res.json({ data: { descripcion: doctor.descripcion } });
 }
 
+export async function buscarEspecialidades(tx: EntityManager, ids: unknown) {
+  if (!Array.isArray(ids) || ids.some(id => !Number.isSafeInteger(id) || id <= 0)) {
+    throw new BadRequestError('Las especialidades deben ser una lista de IDs válidos');
+  }
+  const idsUnicos = [...new Set<number>(ids)];
+  if (!idsUnicos.length) return [];
+  const especialidades = await tx.find(Especialidad, { idEspecialidad: { $in: idsUnicos } });
+  if (especialidades.length !== idsUnicos.length) throw new BadRequestError('Alguna especialidad no existe');
+  return especialidades;
+}
+
+async function actualizarMisEspecialidades(req: Request, res: Response) {
+  const propio = await resolverDoctorDelUsuario(req.usuario!.id);
+  const especialidades = await orm.em.fork().transactional(async tx => {
+    const doctor = await bloquearDoctor(tx, propio.matricula);
+    if (doctor.usuario.id !== req.usuario!.id || !doctor.activo) {
+      throw new ForbiddenError('Solo podés modificar las especialidades de tu perfil activo');
+    }
+    const nuevas = await buscarEspecialidades(tx, req.body?.especialidadIds);
+    await tx.populate(doctor, ['especialidades']);
+    doctor.especialidades.set(nuevas);
+    return nuevas.map(({ idEspecialidad, descripcionEsp }) => ({ idEspecialidad, descripcionEsp }));
+  });
+  res.json({ data: especialidades });
+}
+
 async function registrarDoctor(req: Request, res: Response) {
-  const { matricula, especialidadIds, ...datosUsuario } = req.body.sanitizedInput as {
+  const { matricula, especialidadIds, tratamiento, ...datosUsuario } = req.body.sanitizedInput as {
     matricula: unknown;
     especialidadIds?: number[];
     [key: string]: unknown;
@@ -138,11 +168,10 @@ async function registrarDoctor(req: Request, res: Response) {
   if (typeof datosUsuario.password !== 'string' || datosUsuario.password.length < 8) {
     throw new BadRequestError('La contraseña debe tener al menos 8 caracteres');
   }
-  if (especialidadIds !== undefined && (!Array.isArray(especialidadIds) || especialidadIds.some((id) => !Number.isInteger(id) || id <= 0))) {
-    throw new BadRequestError('Las especialidades deben ser una lista de IDs válidos');
+  if (tratamiento !== 'Dr' && tratamiento !== 'Dra') {
+    throw new BadRequestError('El tratamiento debe ser Dr. o Dra.');
   }
-  const especialidades = await em.find(Especialidad, { idEspecialidad: { $in: especialidadIds ?? [] } });
-  if (especialidades.length !== new Set(especialidadIds ?? []).size) throw new BadRequestError('Alguna especialidad no existe');
+  const especialidades = await buscarEspecialidades(em, especialidadIds === undefined ? [] : especialidadIds);
   const cuenta = await auth.api.createUser({
     headers: fromNodeHeaders(req.headers),
     body: { name: datosUsuario.nombre as string, email, password: datosUsuario.password,
@@ -150,7 +179,7 @@ async function registrarDoctor(req: Request, res: Response) {
   });
   const usuario = await em.findOneOrFail(Usuario, { authUserId: cuenta.user.id });
 
-  const doctor = em.create(Doctor, { matricula: matriculaNum, usuario, activo: true });
+  const doctor = em.create(Doctor, { matricula: matriculaNum, usuario, activo: true, tratamiento });
 
   doctor.especialidades.set(especialidades);
 
@@ -171,10 +200,7 @@ async function actualizarDoctor(req: Request, res: Response) {
     const { especialidadIds, activo } = req.body.sanitizedInput;
     if (activo !== undefined && typeof activo !== 'boolean') throw new BadRequestError('activo debe ser booleano');
     if (especialidadIds !== undefined) {
-      if (!Array.isArray(especialidadIds) || especialidadIds.some(id => !Number.isInteger(id))) throw new BadRequestError('Especialidades inválidas');
-      const especialidades = await tx.find(Especialidad, { idEspecialidad: { $in: especialidadIds } });
-      if (especialidades.length !== new Set(especialidadIds).size) throw new BadRequestError('Alguna especialidad no existe');
-      doctor.especialidades.set(especialidades);
+      doctor.especialidades.set(await buscarEspecialidades(tx, especialidadIds));
     }
     if (activo === false) await desactivarDoctor(tx, doctor);
     if (activo === true) doctor.activo = true;
@@ -200,6 +226,7 @@ export {
   obtenerDoctorPorMatricula,
   obtenerMisDatosDoctor,
   actualizarMiDescripcion,
+  actualizarMisEspecialidades,
   registrarDoctor,
   actualizarDoctor,
   darDeBajaDoctor,

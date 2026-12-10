@@ -8,6 +8,7 @@ export function serializarDoctorPublico(doctor: Doctor) {
     matricula: doctor.matricula,
     nombre: usuario?.nombre,
     apellido: usuario?.apellido,
+    tratamiento: doctor.tratamiento ?? null,
     foto: usuario?.foto ?? null,
     especialidades: especialidades.map((e) => ({
       idEspecialidad: e.idEspecialidad,

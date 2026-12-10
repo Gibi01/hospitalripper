@@ -1,9 +1,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { borrarReservaPendiente } from '../Servicios/reservaPendiente';
+import { borrarReservaPendiente } from '../Servicios/turnos/reservaPendiente';
 import type { UsuarioSesion } from '../Tipos/dominio';
-import { authClient } from '../Servicios/authClient';
-import { obtenerSesion } from '../Servicios/authService';
+import { authClient } from '../Servicios/autenticacion/authClient';
+import { obtenerSesion } from '../Servicios/autenticacion/authService';
 
 interface AuthContextValue {
   usuario: UsuarioSesion | null;

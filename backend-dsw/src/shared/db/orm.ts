@@ -1,5 +1,6 @@
 import { MikroORM } from "@mikro-orm/core";
 import { MySqlDriver } from "@mikro-orm/mysql";
+import { Migrator } from "@mikro-orm/migrations";
 import { SqlHighlighter } from "@mikro-orm/sql-highlighter";
 import { config } from "../config/config.js";
 
@@ -10,6 +11,13 @@ export const orm = await MikroORM.init({
   ...(process.env.NODE_ENV === 'test' ? {} : { entitiesTs: ['src/**/*.entidad.ts'] }),
   dbName: config.db.name,
   driver: MySqlDriver,
+  extensions: [Migrator],
+  migrations: {
+    path: './dist/migrations',
+    pathTs: './src/migrations',
+    transactional: false,
+    disableForeignKeys: false,
+  },
   host: config.db.host,
   port: config.db.port,
   user: config.db.user,

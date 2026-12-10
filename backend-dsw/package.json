@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node dist/app.js",
     "db:init-production": "node dist/shared/scripts/inicializar-produccion.js",
+    "migration:up": "node dist/shared/scripts/aplicar-migraciones.js",
     "db:calendario": "pnpm build && node dist/shared/scripts/preparar-calendario.js",
     "db:especialidades": "pnpm build && node dist/shared/scripts/cargar-especialidades.js",
     "db:iconos": "pnpm build && node dist/shared/scripts/agregar-iconos-especialidades.js",
@@ -25,6 +26,7 @@
   "description": "",
   "dependencies": {
     "@mikro-orm/core": "^6.6.14",
+    "@mikro-orm/migrations": "6.6.14",
     "@mikro-orm/mysql": "6.6.14",
     "@mikro-orm/seeder": "6.6.14",
     "@mikro-orm/sql-highlighter": "1.0.1",

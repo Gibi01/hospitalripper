@@ -4,7 +4,7 @@ test.beforeEach(async ({ page }) => { page.on('pageerror', error => console.erro
 async function sesion(page: Page, rol = 'paciente') {
   await page.route('**/api/auth/get-session', r => r.fulfill({ json: { user: { id: 'test', role: rol }, session: { id: 'sesion', userId: 'test', expiresAt: '2035-01-01' } } }));
   await page.route('**/api/usuarios/me', r => r.fulfill({ json: { data: { id: 1, nombre: 'Ana', apellido: 'Test', rol } } }));
-  await page.route('**/api/motivos-cancelacion', r => r.fulfill({ json: { data: [] } }));
+  await page.route('**/api/motivos-cancelacion', r => r.fulfill({ json: { data: [{ id: 1, descripcion: 'Cambio de horario' }] } }));
 }
 for (const movil of [false, true]) {
   test('calendario de paciente: consulta y cancelación ' + (movil ? 'móvil' : 'escritorio'), async ({ page }, info) => {
@@ -16,7 +16,14 @@ for (const movil of [false, true]) {
     await page.route('**/api/turnos/mios?**', r => r.fulfill({ json: { data: [turno] } }));
     await page.route('**/api/turnos/2', r => r.fulfill({ json: { data: turno } }));
     let cancelado = false;
-    await page.route('**/api/turnos/2/cancelar', r => { cancelado = true; turno.estado = 'cancelado'; return r.fulfill({ json: { data: turno } }); });
+    await page.route('**/api/turnos/2/cancelar', r => {
+      expect(r.request().postDataJSON()).toEqual(movil
+        ? { motivoCancelacion: 'Surgió un imprevisto' }
+        : { motivoCancelacionPreestablecidoId: 1 });
+      cancelado = true;
+      turno.estado = 'cancelado';
+      return r.fulfill({ json: { data: turno } });
+    });
     await page.goto('/mis-turnos');
     const evento = movil ? page.getByRole('button', { name: /Laura Méndez.*Ver detalle/ }).first() : page.locator('.fc-event').filter({ hasText: 'Laura Méndez' }).first();
     await expect(evento).toBeAttached();
@@ -44,6 +51,16 @@ for (const movil of [false, true]) {
     await expect(page.getByRole('dialog')).toContainText('Duración: 30 minutos');
     await page.screenshot({ path: info.outputPath('mis-turnos.png'), fullPage: true, animations: 'disabled' });
     await page.getByRole('button', { name: 'Cancelar turno', exact: true }).click();
+    const selector = page.getByRole('combobox', { name: 'Motivo de cancelación' });
+    await selector.click();
+    const campoLibre = page.getByRole('textbox', { name: 'Motivo de cancelación personalizado' });
+    await page.getByRole('option', { name: 'Otro motivo', exact: true }).click();
+    await campoLibre.fill('Surgió un imprevisto');
+    if (!movil) {
+      await selector.click();
+      await page.getByRole('option', { name: 'Cambio de horario', exact: true }).click();
+      await expect(campoLibre).toHaveCount(0);
+    }
     await page.getByRole('button', { name: 'Confirmar cancelación' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(cancelado).toBe(true);

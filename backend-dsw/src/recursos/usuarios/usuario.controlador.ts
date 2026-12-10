@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { fromNodeHeaders } from 'better-auth/node';
 import { splitSetCookieHeader } from 'better-auth/cookies';
 import { Doctor } from '../doctor/doctor.entidad.js';
+import { buscarEspecialidades, validarDescripcion } from '../doctor/doctor.controlador.js';
 import { desactivarDoctor } from '../doctor/baja/desactivarDoctor.js';
 import { bloquearDoctor } from '../agenda/agenda.servicio.js';
 import { Usuario } from './usuario.entidad.js';
@@ -12,7 +13,7 @@ import { limpiarInput, validarCamposRequeridos, parsearIdNumerico } from '../../
 import { BadRequestError, ForbiddenError } from '../../shared/http/errores.js';
 
 const em = orm.em;
-const CAMPOS = ['nombre', 'apellido', 'password', 'email', 'rol', 'dni', 'foto', 'direccion', 'telefonoCelular'];
+const CAMPOS = ['nombre', 'apellido', 'password', 'email', 'rol', 'dni', 'foto', 'direccion', 'telefonoCelular', 'profesional'];
 
 function sanitizeusuarioInput(req: Request, res: Response, next: NextFunction) {
   req.body.sanitizedInput = limpiarInput(req.body, CAMPOS);
@@ -70,11 +71,25 @@ async function update(req: Request, res: Response) {
   const id = parsearIdNumerico(req.params.id);
   if (req.usuario?.rol !== 'admin' && req.usuario?.id !== id) throw new ForbiddenError('Solo podés modificar tu propio usuario');
   const usuario = await em.findOneOrFail(Usuario, { id });
-  const { nombre, apellido, email, rol, password, foto, direccion, telefonoCelular } = req.body.sanitizedInput;
+  const { nombre, apellido, email, rol, password, foto, direccion, telefonoCelular, profesional } = req.body.sanitizedInput;
   if (password !== undefined) throw new BadRequestError('Usá el cambio de contraseña de Better Auth con tu contraseña actual');
   const headers = fromNodeHeaders(req.headers);
   if (rol !== undefined && (req.usuario!.rol !== 'admin' || !['paciente', 'admin'].includes(rol))) {
     throw new ForbiddenError('No podés asignar ese rol');
+  }
+  let cambiosProfesionales: { matricula: number; descripcion: string | null; especialidadIds?: number[] } | undefined;
+  if (profesional !== undefined) {
+    if (req.usuario?.rol !== 'doctor' || req.usuario.id !== id) {
+      throw new ForbiddenError('Solo el médico puede actualizar su perfil profesional');
+    }
+    if (profesional === null || typeof profesional !== 'object' || Array.isArray(profesional)) {
+      throw new BadRequestError('Los datos profesionales no son válidos');
+    }
+    const doctor = await em.findOne(Doctor, { usuario: id, activo: true });
+    if (!doctor) throw new ForbiddenError('Solo podés actualizar un perfil profesional activo');
+    const descripcion = validarDescripcion(profesional.descripcion);
+    const especialidades = profesional.especialidadIds === undefined ? undefined : await buscarEspecialidades(em, profesional.especialidadIds);
+    cambiosProfesionales = { matricula: doctor.matricula, descripcion, especialidadIds: especialidades?.map(esp => esp.idEspecialidad) };
   }
   const datos = Object.fromEntries(Object.entries({ name: nombre, apellido, email }).filter(([, v]) => v !== undefined));
   if (req.usuario!.rol === 'admin') {
@@ -84,8 +99,24 @@ async function update(req: Request, res: Response) {
     if (email !== undefined && email !== usuario.email) await auth.api.changeEmail({ headers, body: { newEmail: email } });
     if (nombre !== undefined || apellido !== undefined) await auth.api.updateUser({ headers, body: { name: nombre, apellido } });
   }
+  const datosPerfil = Object.fromEntries(Object.entries({ foto, direccion, telefonoCelular }).filter(([, v]) => v !== undefined));
+  if (cambiosProfesionales) {
+    const { matricula, descripcion, especialidadIds } = cambiosProfesionales;
+    const actualizado = await em.fork().transactional(async tx => {
+      const doctor = await bloquearDoctor(tx, matricula);
+      if (doctor.usuario.id !== id || !doctor.activo) throw new ForbiddenError('Solo podés actualizar un perfil profesional activo');
+      doctor.descripcion = descripcion;
+      if (especialidadIds !== undefined) {
+        await tx.populate(doctor, ['especialidades']);
+        doctor.especialidades.set(await buscarEspecialidades(tx, especialidadIds));
+      }
+      const perfil = await tx.findOneOrFail(Usuario, { id });
+      return tx.assign(perfil, datosPerfil);
+    });
+    return res.json({ message: 'usuario actualizado', data: actualizado });
+  }
   await em.refresh(usuario);
-  em.assign(usuario, Object.fromEntries(Object.entries({ foto, direccion, telefonoCelular }).filter(([, v]) => v !== undefined)));
+  em.assign(usuario, datosPerfil);
   await em.flush();
   res.json({ message: 'usuario actualizado', data: usuario });
 }

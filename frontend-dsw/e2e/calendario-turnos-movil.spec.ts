@@ -12,7 +12,7 @@ for (const width of [320, 390]) for (const medico of [false, true]) {
       especialidad: 'Traumatología y ortopedia', paciente: { id: 2, nombre: 'María Alejandra', apellido: 'Fernández Rodríguez', dni: '12345678' }, estado: 'pendiente', obraSocial: null, fechaHoraEmision: '2026-11-01T10:00:00-03:00' };
     const turnos = [
       { ...base, id: 1, fechaHoraTurno: '2026-11-04T10:00:00-03:00', duracionTurnoMinutos: 20 },
-      { ...base, id: 2, fechaHoraTurno: '2026-11-06T15:00:00-03:00', duracionTurnoMinutos: 30 },
+      { ...base, id: 2, estado: medico ? 'pendiente' : 'cancelado', fechaHoraTurno: '2026-11-06T15:00:00-03:00', duracionTurnoMinutos: 30 },
       { ...base, id: 3, fechaHoraTurno: '2026-11-03T23:50:00-03:00', duracionTurnoMinutos: 20 },
     ];
     const consultas: URLSearchParams[] = [];
@@ -21,9 +21,12 @@ for (const width of [320, 390]) for (const medico of [false, true]) {
     await page.goto(medico ? '/mis-turnos/atender' : '/mis-turnos');
     const movil = page.getByLabel('Calendario móvil de turnos', { exact: true });
     await expect(movil.getByRole('button', { name: 'Semana', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    const nombre = medico ? 'María Alejandra Fernández Rodríguez' : 'Dr./Dra. Laura María Méndez Fernández';
+    for (const vista of ['Día', 'Semana', 'Mes']) {
+      await expect(movil.getByRole('button', { name: vista, exact: true })).toHaveCSS('border-left-width', '1px');
+    }
+    const nombre = medico ? 'María Alejandra Fernández Rodríguez' : 'Laura María Méndez Fernández';
     const tarjeta = movil.getByRole('button').filter({ hasText: '10:00–10:20' });
-    await expect(tarjeta).toContainText(nombre);
+    await expect(tarjeta.getByText(nombre, { exact: true })).toBeVisible();
     await expect(tarjeta).toContainText('Traumatología y ortopedia');
     await expect(page.locator('.fc-timegrid')).toHaveCount(0);
     await page.screenshot({ path: info.outputPath('semana.png'), fullPage: true, animations: 'disabled' });
@@ -34,13 +37,23 @@ for (const width of [320, 390]) for (const medico of [false, true]) {
     await expect(page.getByRole('dialog')).toContainText('20 minutos');
     await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
     await movil.getByRole('button', { name: 'Mes', exact: true }).click();
-    await expect(movil.getByRole('button', { name: 'miércoles, 4 de noviembre, 2 turnos', exact: true })).toBeVisible();
-    await movil.getByRole('button', { name: 'viernes, 6 de noviembre, 1 turnos', exact: true }).click();
-    await expect(movil.getByRole('button').filter({ hasText: '15:00–15:30' })).toBeVisible();
+    await expect(movil.getByRole('button', { name: /^miércoles, 4 de noviembre, 2 turnos/ })).toBeVisible();
+    const viernes = movil.getByRole('button', { name: /^viernes, 6 de noviembre, 1 turno, (Pendiente|Cancelado)$/ });
+    await expect(viernes.locator('span[aria-hidden="true"]')).toHaveCSS(
+      'background-color', medico ? 'rgb(0, 94, 162)' : 'rgb(135, 30, 41)',
+    );
+    await viernes.click();
+    const turnoViernes = movil.getByRole('button').filter({ hasText: '15:00–15:30' });
+    await expect(turnoViernes).toBeVisible();
+    if (!medico) {
+      const etiqueta = turnoViernes.getByText('Cancelado', { exact: true }).locator('..');
+      await expect(etiqueta).toHaveCSS('background-color', 'rgb(251, 233, 235)');
+      await expect(etiqueta).toHaveCSS('color', 'rgb(135, 30, 41)');
+    }
     await expect(tarjeta).toHaveCount(0);
     await page.screenshot({ path: info.outputPath('mes.png'), fullPage: true, animations: 'disabled' });
     await movil.getByRole('button', { name: 'Período siguiente' }).click();
-    await expect(movil.getByRole('heading', { name: 'diciembre de 2026' })).toBeVisible();
+    await expect(movil.getByRole('heading', { name: 'Diciembre de 2026', exact: true })).toBeVisible();
     await expect(movil.getByText('No hay turnos para este día.')).toBeVisible();
     expect(consultas.some(q => q.get('desde')?.startsWith('2026-11-30'))).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
