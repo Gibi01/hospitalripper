@@ -1,6 +1,6 @@
 # HospitalRipper en producción
 
-Guía de operación y actualización manual desde GitHub. Cada despliegue parte de un commit identificado y termina con una comprobación de la API y del sitio público.
+Guía de operación y actualización desde GitHub. La actualización manual incluye los cambios de base de datos. La automática prepara y activa versiones sin cambios de migraciones.
 
 ## Qué corre en cada capa
 
@@ -255,6 +255,49 @@ La migración [`Migration20261209000000`](../backend-dsw/src/migrations/Migratio
 
 El envío de correo está pausado. El formulario de contacto informa que el servicio no está disponible y las notificaciones de turnos quedan pendientes en la base. La recuperación de contraseña se habilitará cuando se conecte el nuevo proveedor.
 
-## Preparación para la futura automatización
+## Actualización automática cada hora
 
-El flujo manual define los datos que deberá recibir la automatización: SHA, entorno, resultado de compilación, migraciones, versión previa y verificación pública. Separar esas etapas permite automatizarlas más adelante y conservar un punto de recuperación conocido.
+El [script de actualización](../deploy/actualizar.sh) consulta `origin/main` y lo compara con el commit activo. Cuando hay un commit nuevo, instala y compila los dos paquetes en `releases/<SHA>.<sufijo>`. Si falla un paso, descarta esa preparación y mantiene `current`. Con ambos compilados listos, cambia el enlace, reinicia el backend y verifica `/api/health`. Si falla esa comprobación, restaura el enlace anterior y vuelve a iniciar ese backend.
+
+### Instalar en la VM
+
+1. Comprobar que Nginx y el backend usen `current` y que la ruta activa sea un checkout dentro de `releases/`. Configurar una cuenta de despliegue con permiso de escritura sobre `repo/`, `releases/` y el directorio que contiene `current`. Esa cuenta necesita acceso a GitHub sin una terminal interactiva y acceso a `node` y `pnpm` en su `PATH`. La cuenta que ejecuta el proceso web puede ser distinta.
+2. Desde el checkout que contiene estos archivos, instalar el script y las unidades. Si la cuenta de despliegue no se llama `hospitalripper`, ajustar `User=` en la unidad instalada antes de arrancarla.
+
+   ```bash
+   sudo install -D -m 0755 deploy/actualizar.sh /usr/local/libexec/hospitalripper/actualizar.sh
+   sudo install -m 0644 deploy/systemd/hospitalripper-actualizar.{service,timer} /etc/systemd/system/
+   ```
+
+3. Si los valores reales difieren de los del ejemplo, crear `/etc/hospitalripper/deploy.env` con los que correspondan. Este archivo configura el despliegue. Las credenciales de la aplicación siguen en el archivo de entorno del backend.
+
+   ```dotenv
+   HOSPITALRIPPER_BASE=/srv/hospitalripper
+   HOSPITALRIPPER_RAMA=main
+   HOSPITALRIPPER_SERVICIO=hospitalripper.service
+   HOSPITALRIPPER_SALUD=http://127.0.0.1:3000/api/health
+   ```
+
+   Autorizar exclusivamente el reinicio de la unidad del backend con `sudo visudo -f /etc/sudoers.d/hospitalripper-deploy`. Sustituir la cuenta y la unidad por las reales.
+
+   ```sudoers
+   hospitalripper ALL=(root) NOPASSWD: /usr/bin/systemctl restart hospitalripper.service
+   ```
+
+4. Ejecutar una actualización supervisada. Activar el temporizador después de revisar el resultado y el destino de `current`.
+
+   ```bash
+   sudo systemctl daemon-reload
+   sudo systemctl start hospitalripper-actualizar.service
+   sudo journalctl -u hospitalripper-actualizar.service -n 60 --no-pager
+   readlink -f /srv/hospitalripper/current
+   git -C /srv/hospitalripper/current log -1 --oneline
+   sudo systemctl enable --now hospitalripper-actualizar.timer
+   systemctl list-timers hospitalripper-actualizar.timer
+   ```
+
+El temporizador revisa a cada hora en punto. Si la VM estaba apagada cuando tocaba una revisión, `Persistent=true` permite recuperarla al volver a encenderla. Los resultados quedan en `journalctl -u hospitalripper-actualizar.service`.
+
+### Versiones con migraciones y mantenimiento
+
+Si el commit cambia archivos en `backend-dsw/src/migrations/` o `backend-dsw/sql/`, el script conserva la versión activa y lo registra. Publicar ese commit con el [procedimiento manual](#actualización-manual-después-de-un-push), que incluye el respaldo y la migración antes de la activación. Luego el temporizador vuelve a comparar desde ese commit. Para intervenir en los releases manualmente, detener el temporizador y comprobar que su servicio haya terminado antes de intervenir. Los releases anteriores se conservan para volver atrás. Si se necesita liberar espacio, retirar solo los worktrees antiguos que no estén activos ni se quieran conservar para recuperación.
