@@ -1,7 +1,11 @@
 import { Entity, Enum, ManyToOne, PrimaryKey, Property, Unique } from '@mikro-orm/core';
 import { Turno } from './turno.entidad.js';
 
-export type TipoNotificacionTurno = 'recordatorio' | 'asistido' | 'no_asistido' | 'cancelado';
+const tiposNotificacion = [
+  'recordatorio', 'asistido', 'no_asistido', 'cancelado',
+  'recordatorio_24h', 'recordatorio_2h', 'cancelado_doctor',
+] as const;
+export type TipoNotificacionTurno = typeof tiposNotificacion[number];
 export type EstadoNotificacionTurno = 'pendiente' | 'procesando' | 'enviado' | 'fallido' | 'omitido';
 
 @Entity()
@@ -13,7 +17,7 @@ export class NotificacionTurno {
   @ManyToOne(() => Turno)
   turno!: Turno;
 
-  @Enum({ items: () => ['recordatorio', 'asistido', 'no_asistido', 'cancelado'] })
+  @Enum({ items: () => [...tiposNotificacion] })
   tipo!: TipoNotificacionTurno;
 
   @Enum({ items: () => ['pendiente', 'procesando', 'enviado', 'fallido', 'omitido'] })

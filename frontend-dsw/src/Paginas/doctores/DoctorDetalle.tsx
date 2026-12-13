@@ -25,7 +25,7 @@ import {
   getDisponibilidadMesDoctor,
 } from "../../Servicios/turnos/turnosService";
 import { getObrasSociales } from "../../Servicios/catalogos/obraSocialService";
-import { useAuth } from "../../Contextos/AuthContext";
+import { useAuth } from "../../Contextos/useAuth";
 
 import ConfirmacionTurno from "../../Componentes/turnos/reserva/ConfirmacionTurno";
 import { useConfirmarReserva } from "../../Componentes/turnos/reserva/useConfirmarReserva";
@@ -117,9 +117,11 @@ export default function DoctorDetalle() {
 
   const [obrasSociales, setObrasSociales] = useState<ObraSocial[]>([]);
   const [obraSocialId, setObraSocialId] = useState<number | "sin-obra-social" | "">("");
-  const [cargandoObrasSociales, setCargandoObrasSociales] = useState(false);
+  const [cargandoObrasSociales, setCargandoObrasSociales] = useState(true);
 
-  const [especialidadElegida, setEspecialidadElegida] = useState<number | "">("");
+  const filtroEspecialidad = Number(new URLSearchParams(location.search).get('especialidadId')) || "";
+  const [especialidadElegida, setEspecialidadElegida] = useState<number | "">(filtroEspecialidad);
+  const [primeraConsulta, setPrimeraConsulta] = useState<boolean | null>(null);
   const especialidades = doctor?.especialidades ?? [];
   const especialidadId = especialidades.length === 1 ? especialidades[0].idEspecialidad
     : especialidades.some(e => e.idEspecialidad === especialidadElegida) ? especialidadElegida : "";
@@ -135,24 +137,33 @@ export default function DoctorDetalle() {
 
   useEffect(() => {
     if (!matricula) return;
-    setLoadingDoctor(true);
-    setErrorDoctor(null);
-    getDoctor(matriculaNum)
-      .then(setDoctor)
-      .catch((err) =>
-        setErrorDoctor(err instanceof Error ? err.message : "No se pudo cargar el doctor.")
-      )
-      .finally(() => setLoadingDoctor(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matricula]);
+    let cancelado = false;
+    async function cargarDoctor() {
+      if (cancelado) return;
+      setLoadingDoctor(true);
+      setErrorDoctor(null);
+      try {
+        const perfil = await getDoctor(matriculaNum);
+        if (!cancelado) setDoctor(perfil);
+      } catch (err) {
+        if (!cancelado) setErrorDoctor(err instanceof Error ? err.message : "No se pudo cargar el doctor.");
+      } finally {
+        if (!cancelado) setLoadingDoctor(false);
+      }
+    }
+    void Promise.resolve().then(cargarDoctor);
+    return () => { cancelado = true; };
+  }, [matricula, matriculaNum]);
 
   useEffect(() => {
     if (!matricula) return;
     let cancelado = false;
-    setLoadingSlots(true);
-    setErrorSlots(null);
-    getDisponibilidadDoctor(matriculaNum, fecha)
-      .then((disponibles) => {
+    async function cargarHorarios() {
+      if (cancelado) return;
+      setLoadingSlots(true);
+      setErrorSlots(null);
+      try {
+        const disponibles = await getDisponibilidadDoctor(matriculaNum, fecha);
         if (cancelado) return;
         setSlots(disponibles);
         const pendiente = leerReservaPendiente(location.pathname);
@@ -165,21 +176,23 @@ export default function DoctorDetalle() {
           borrarReservaPendiente();
           setErrorSlots('El horario que elegiste ya no está disponible. Elegí otro horario.');
         }
-      })
-      .catch((err) => {
+      } catch (err) {
         if (!cancelado) setErrorSlots(err instanceof Error ? err.message : "No se pudo obtener la disponibilidad.");
-      })
-      .finally(() => { if (!cancelado) setLoadingSlots(false); });
+      } finally {
+        if (!cancelado) setLoadingSlots(false);
+      }
+    }
+    void Promise.resolve().then(cargarHorarios);
     return () => { cancelado = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matricula, fecha, estaAutenticado]);
+  }, [matricula, matriculaNum, fecha, estaAutenticado, location.pathname]);
 
   useEffect(() => {
-    setCargandoObrasSociales(true);
+    let cancelado = false;
     getObrasSociales()
-      .then(setObrasSociales)
-      .catch(() => setObrasSociales([]))
-      .finally(() => setCargandoObrasSociales(false));
+      .then((obras) => { if (!cancelado) setObrasSociales(obras); })
+      .catch(() => { if (!cancelado) setObrasSociales([]); })
+      .finally(() => { if (!cancelado) setCargandoObrasSociales(false); });
+    return () => { cancelado = true; };
   }, []);
 
   const cargarMesDisponible = (anio: number, mes: number) => {
@@ -193,11 +206,12 @@ export default function DoctorDetalle() {
     guardarReservaPendiente({ ruta: location.pathname, fecha, doctorId: matriculaNum, horario: slot, obraSocialId: '' });
     if (!estaAutenticado) {
       navigate("/registro", {
-        state: { from: location.pathname, mensaje: "Creá una cuenta para reservar un turno." },
+        state: { from: location.pathname + location.search, mensaje: "Creá una cuenta para reservar un turno." },
       });
       return;
     }
-    setEspecialidadElegida("");
+    setEspecialidadElegida(filtroEspecialidad);
+    setPrimeraConsulta(null);
     setSlotElegido(slot);
     limpiarErrorReserva();
     setObraSocialId("");
@@ -218,7 +232,7 @@ export default function DoctorDetalle() {
   }
 
   function confirmarTurnoSeleccionado() {
-    if (!slotElegido || especialidadId === "" || obraSocialId === "") {
+    if (!slotElegido || especialidadId === "" || obraSocialId === "" || primeraConsulta === null) {
       return;
     }
 
@@ -231,6 +245,7 @@ export default function DoctorDetalle() {
         horario: slotElegido,
         obraSocialId,
         especialidadId,
+        primeraConsulta,
       },
       () => actualizarDisponibilidadTrasError(slotElegido),
     );
@@ -257,7 +272,7 @@ export default function DoctorDetalle() {
       <Box component="header" sx={estilos.encabezado}>
         <Link component={RouterLink} to="/doctores" variant="body2">Volver a Doctores</Link>
         <Typography variant="h4" component="h1">Reservá con tu médico</Typography>
-        <Typography color="text.secondary">Elegí el día y el horario de la consulta.</Typography>
+        <Typography color="text.secondary">Elegí el día y el horario de la reserva simulada. Los turnos no brindan atención médica.</Typography>
       </Box>
 
       <Box sx={estilos.contenido}>
@@ -343,6 +358,8 @@ export default function DoctorDetalle() {
           setObraSocialId(seleccion);
           guardarReservaPendiente({ ruta: location.pathname, fecha, doctorId: doctor.matricula, horario: slotElegido, obraSocialId: seleccion });
         }}
+        primeraConsulta={primeraConsulta}
+        onPrimeraConsulta={setPrimeraConsulta}
         onConfirmar={confirmarTurnoSeleccionado}
         onCancelar={() => { borrarReservaPendiente(); setSlotElegido(null); }}
       />}

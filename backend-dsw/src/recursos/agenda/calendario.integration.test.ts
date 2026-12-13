@@ -17,7 +17,7 @@ const matricula = 950000 + Math.floor(Math.random() * 40000);
 const correos = ['admin', 'doctor', 'paciente', 'paciente2'].map(r => `cal-${r}-${sufijo}@example.com`);
 const cookies: string[] = [];
 const fecha = '2030-11-04'; // lunes
-const bloque = { diaSemana: 1, horaInicio: '09:00', horaFin: '12:00', duracionTurnoMinutos: 30, terminaDiaSiguiente: false };
+const bloque = { fecha, horaInicio: '09:00', horaFin: '12:00', duracionTurnoMinutos: 30, terminaDiaSiguiente: false };
 let turnoId: number;
 let especialidadId: number;
 beforeAll(async () => {
@@ -49,21 +49,28 @@ afterAll(async () => {
   await em.nativeDelete(Usuario, { email: { $in: correos } });
   await authPool.end(); await orm.close();
 });
-const estado = () => request(app).get(`/api/agendas/semanal/${matricula}`).set('Cookie', cookies[1]);
-const preview = (version: number, bloques: unknown[]) => request(app).post(`/api/agendas/semanal/${matricula}/previsualizar`).set('Cookie', cookies[1]).send({ version, bloques });
-const guardar = (version: number, bloques: unknown[], token: string, aceptarExcepciones = true) => request(app).put(`/api/agendas/semanal/${matricula}`).set('Cookie', cookies[1]).send({ version, bloques, token, aceptarExcepciones });
+const estado = () => request(app).get(`/api/agendas/mensual/${matricula}`).set('Cookie', cookies[1]);
+const preview = (version: number, bloques: unknown[]) => request(app).post(`/api/agendas/mensual/${matricula}/previsualizar`).set('Cookie', cookies[1]).send({ version, bloques });
+const guardar = (version: number, bloques: unknown[], token: string, aceptarExcepciones = true) => request(app).put(`/api/agendas/mensual/${matricula}`).set('Cookie', cookies[1]).send({ version, bloques, token, aceptarExcepciones });
 describe('Calendario: reservas, reemplazo y baja', () => {
-  it('protege el editor y guarda una semana completa', async () => {
-    expect((await request(app).get(`/api/agendas/semanal/${matricula}`).set('Cookie', cookies[2])).status).toBe(403);
+  it('protege el editor y guarda la agenda por fecha', async () => {
+    expect((await request(app).get(`/api/agendas/mensual/${matricula}`).set('Cookie', cookies[2])).status).toBe(403);
     const p = await preview(0, [bloque]); expect(p.status).toBe(200);
     expect((await guardar(0, [bloque], p.body.data.token)).status).toBe(200);
+    const fechaSinBloque = '2030-11-11';
+    const disponibilidad = await request(app).get(`/api/turnos/disponibilidad?doctorId=${matricula}&fecha=${fechaSinBloque}`);
+    expect(disponibilidad.body.data).toEqual([]);
+    const reservaSinBloque = await request(app).post('/api/turnos').set('Cookie', cookies[2])
+      .send({ doctorId: matricula, especialidadId, primeraConsulta: false, fechaHoraTurno: `${fechaSinBloque}T09:00:00-03:00` });
+    expect(reservaSinBloque.status).toBe(400);
   });
   it('dos pacientes simultáneos producen una sola reserva', async () => {
-    const resultados = await Promise.all([2, 3].map(i => request(app).post('/api/turnos').set('Cookie', cookies[i]).send({ doctorId: matricula, especialidadId, fechaHoraTurno: `${fecha}T09:00:00-03:00` })));
+    const resultados = await Promise.all([2, 3].map(i => request(app).post('/api/turnos').set('Cookie', cookies[i]).send({ doctorId: matricula, especialidadId, primeraConsulta: false, fechaHoraTurno: `${fecha}T09:00:00-03:00` })));
     expect(resultados.map(r => r.status).sort()).toEqual([201, 409]);
     const creado = resultados.find(r => r.status === 201)!;
     turnoId = creado.body.data.id;
     expect(creado.body.data.duracionTurnoMinutos).toBe(30);
+    expect(creado.body.data.primeraConsulta).toBe(false);
     expect(await orm.em.fork().count(Turno, { doctor: matricula })).toBe(1);
   });
   it('reemplaza horarios conservando reservas, exige confirmación y evita solapamientos', async () => {
@@ -84,7 +91,7 @@ describe('Calendario: reservas, reemplazo y baja', () => {
   it('incluye el tramo del día anterior y rechaza bloques nocturnos superpuestos', async () => {
     const version = (await estado()).body.data.version;
     const nocturno = { ...bloque, horaInicio: '22:00', horaFin: '02:00', terminaDiaSiguiente: true };
-    expect((await preview(version, [nocturno, { ...bloque, diaSemana: 2, horaInicio: '01:00', horaFin: '03:00' }])).status).toBe(400);
+    expect((await preview(version, [nocturno, { ...bloque, fecha: '2030-11-05', horaInicio: '01:00', horaFin: '03:00' }])).status).toBe(400);
     const p = await preview(version, [nocturno]);
     expect((await guardar(version, [nocturno], p.body.data.token)).status).toBe(200);
     const disp = await request(app).get(`/api/turnos/disponibilidad?doctorId=${matricula}&fecha=2030-11-05`);
@@ -97,6 +104,6 @@ describe('Calendario: reservas, reemplazo y baja', () => {
     const turno = await orm.em.fork().findOneOrFail(Turno, { id: turnoId });
     expect(turno.estado).toBe('cancelado'); expect(turno.motivoCancelacion).toBe('Baja del profesional');
     expect(await orm.em.fork().count(NotificacionTurno, { turno: turnoId, tipo: 'cancelado' })).toBe(1);
-    expect((await request(app).post('/api/turnos').set('Cookie', cookies[2]).send({ doctorId: matricula, especialidadId, fechaHoraTurno: `${fecha}T22:00:00-03:00` })).status).toBe(404);
+    expect((await request(app).post('/api/turnos').set('Cookie', cookies[2]).send({ doctorId: matricula, especialidadId, primeraConsulta: false, fechaHoraTurno: `${fecha}T22:00:00-03:00` })).status).toBe(404);
   });
 });

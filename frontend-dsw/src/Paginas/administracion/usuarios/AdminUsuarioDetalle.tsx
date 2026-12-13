@@ -5,7 +5,7 @@ import EncabezadoPagina from '../../../Componentes/comunes/EncabezadoPagina';
 import CalendarioTurnosReservados from '../../../Componentes/turnos/calendario/CalendarioTurnosReservados';
 import { estiloEtiquetaEstadoTurno } from '../../../Componentes/turnos/calendario/coloresEstadoTurno';
 import { colores } from '../../../tema';
-import { useAuth } from '../../../Contextos/AuthContext';
+import { useAuth } from '../../../Contextos/useAuth';
 import { darDeBajaUsuario, getPerfilAdmin, getHistorialAdmin, type UsuarioDetalleAdmin } from '../../../Servicios/usuarios/usuariosService';
 import { nombreProfesional, estadosTurno, type TurnoParaDoctor } from '../../../Tipos/dominio';
 

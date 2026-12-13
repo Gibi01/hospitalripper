@@ -1,8 +1,7 @@
 import { Entity, PrimaryKey, Property, ManyToOne, OptionalProps } from '@mikro-orm/core';
 import { Doctor } from '../doctor/doctor.entidad.js';
 
-// bloque de disponibilidad semanal recurrente de un doctor. puede tener varios bloques
-// (ej lunes manana y lunes tarde con distinta duracion de turno)
+// Disponibilidad por fecha. Los bloques semanales anteriores se conservan para recuperar duraciones.
 @Entity()
 export class Agenda {
   [OptionalProps]?: 'terminaDiaSiguiente';
@@ -14,6 +13,9 @@ export class Agenda {
 
   @Property()
   diaSemana!: number; // 0 = domingo ... 6 = sábado
+
+  @Property({ columnType: 'date', nullable: true })
+  fecha?: string;
 
   @Property()
   horaInicio!: string; // "HH:MM"

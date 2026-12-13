@@ -17,7 +17,7 @@ import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import type { LoginForm } from "../../Tipos/dominio";
 import { login } from "../../Servicios/autenticacion/authService";
-import { useAuth } from "../../Contextos/AuthContext";
+import { useAuth } from "../../Contextos/useAuth";
 import { destinoTrasAutenticacion } from '../../Servicios/turnos/reservaPendiente';
 
 const initialForm: LoginForm = { email: "", password: "" };

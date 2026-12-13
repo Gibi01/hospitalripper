@@ -1,9 +1,8 @@
 import { estadosTurno } from '../../../Tipos/dominio';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, Container, LinearProgress, MenuItem, Paper, Stack, TextField, Typography, ToggleButton, ToggleButtonGroup } from '@mui/material';
+import { Alert, Button, Container, LinearProgress, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useSearchParams } from 'react-router-dom';
 import EncabezadoPagina from '../../comunes/EncabezadoPagina';
-import CalendarioTurnosMovil from './CalendarioTurnosMovil';
 import CalendarioTurnosReservados from './CalendarioTurnosReservados';
 import { api, type ApiResponse } from '../../../Servicios/http/api';
 import { cancelarTurno, marcarTurnoAsistido } from '../../../Servicios/turnos/turnosService';
@@ -14,8 +13,7 @@ import DialogoDetalleTurno, { OTRO_MOTIVO, type AccionTurno } from './DialogoDet
 
 export default function VistaCalendarioTurnos({ medico = false }: { medico?: boolean }) {
   const [params] = useSearchParams();
-  const [estado, setEstado] = useState<EstadoTurno | 'todos'>(medico || params.get('pendientes') === '1' ? 'pendiente' : 'todos');
-  const [vista, setVista] = useState<'agenda' | 'calendario'>('calendario');
+  const [estado, setEstado] = useState<EstadoTurno | 'todos'>(params.get('pendientes') === '1' ? 'pendiente' : 'todos');
   const [rango, setRango] = useState({ desde: '', hasta: '' });
   const [turnos, setTurnos] = useState<Turno[]>([]);
   const [seleccionado, setSeleccionado] = useState<TurnoParaDoctor | null>(null);
@@ -36,10 +34,8 @@ export default function VistaCalendarioTurnos({ medico = false }: { medico?: boo
   }, []);
 
   useEffect(() => {
-    if (!medico) {
-      getMotivosCancelacion().then(setMotivos).catch(() => {});
-    }
-  }, [medico]);
+    getMotivosCancelacion().then(setMotivos).catch(() => {});
+  }, []);
 
   const cambiarRango = useCallback((nuevoRango: typeof rango) => {
     const clave = nuevoRango.desde + nuevoRango.hasta;
@@ -93,6 +89,7 @@ export default function VistaCalendarioTurnos({ medico = false }: { medico?: boo
 
     setError('');
     setOcupado(true);
+    setAhora(Date.now());
     try {
       const respuesta = await api.get<ApiResponse<TurnoParaDoctor>>(`/turnos/${turno.id}`);
       setSeleccionado(respuesta.data);
@@ -175,39 +172,19 @@ export default function VistaCalendarioTurnos({ medico = false }: { medico?: boo
         </TextField>
         <Button onClick={recargarTurnos} disabled={cargando || ocupado}>Actualizar</Button>
         </Stack>
-        <ToggleButtonGroup
-          value={vista}
-          exclusive
-          onChange={(_, seleccion: typeof vista | null) => { if (seleccion) setVista(seleccion); }}
-          aria-label="Presentación de turnos"
-          sx={{ display: { xs: 'none', sm: 'inline-flex' } }}
-        >
-          <ToggleButton value="agenda">Agenda</ToggleButton>
-          <ToggleButton value="calendario">Calendario</ToggleButton>
-        </ToggleButtonGroup>
       </Stack>
       </Paper>
 
       {error && <Alert severity="error" sx={{ marginBottom: 2 }}>{error}</Alert>}
       {(cargando || ocupado) && <LinearProgress aria-label="Cargando turnos" />}
       <Paper variant="outlined" sx={{ padding: { xs: 1, md: 3 } }}>
-        {vista === 'agenda' ? (
-          <CalendarioTurnosMovil
-            cargando={cargando}
-            turnos={turnosVisibles}
-            medico={medico}
-            onRango={cambiarRango}
-            onSeleccionar={cargarDetalleTurno}
-          />
-        ) : (
-          <CalendarioTurnosReservados
-            cargando={cargando}
-            turnos={turnosVisibles}
-            medico={medico}
-            onRango={cambiarRango}
-            onSeleccionar={cargarDetalleTurno}
-          />
-        )}
+        <CalendarioTurnosReservados
+          cargando={cargando}
+          turnos={turnosVisibles}
+          medico={medico}
+          onRango={cambiarRango}
+          onSeleccionar={cargarDetalleTurno}
+        />
         {!cargando && !turnosVisibles.length && (
           <Alert severity="info" sx={{ marginTop: 2 }}>
             No hay turnos en este período con el estado seleccionado.

@@ -15,6 +15,7 @@ interface DatosReserva {
   fechaHoraTurno: Date;
   obraSocialId: unknown;
   pacienteId: Usuario['id'];
+  primeraConsulta: boolean;
 }
 
 export async function reservarTurno({
@@ -23,6 +24,7 @@ export async function reservarTurno({
   fechaHoraTurno,
   obraSocialId,
   pacienteId,
+  primeraConsulta,
 }: DatosReserva): Promise<Turno> {
   if (fechaHoraTurno.getTime() < Date.now()) {
     throw new BadRequestError('No se puede reservar un turno en el pasado');
@@ -50,7 +52,7 @@ export async function reservarTurno({
     await tx.flush();
 
     const diaDelTurno = fechaLocal(fechaHoraTurno);
-    const bloques = await tx.find(Agenda, { doctor });
+    const bloques = await tx.find(Agenda, { doctor, fecha: { $ne: null } });
     const horario = generarIntervalos(bloques, diaDelTurno).find(
       intervalo => +intervalo.inicio === +fechaHoraTurno,
     );
@@ -78,6 +80,7 @@ export async function reservarTurno({
       especialidadId,
       duracionTurnoMinutos: horario.duracion,
       estado: 'pendiente',
+      primeraConsulta,
     });
 
     await tx.flush();

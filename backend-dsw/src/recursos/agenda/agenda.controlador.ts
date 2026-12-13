@@ -8,7 +8,7 @@ import { BadRequestError, ConflictError, ForbiddenError } from '../../shared/htt
 import { validarBloques, type BloqueHorario } from './horarios.js';
 import { autorizarAgenda, bloquearDoctor, datosBloque, impactoAgenda, recuperarDuraciones, registrarCambio } from './agenda.servicio.js';
 
-const CAMPOS_BLOQUE_REQUERIDOS = ['diaSemana', 'horaInicio', 'horaFin', 'duracionTurnoMinutos'];
+const CAMPOS_BLOQUE_REQUERIDOS = ['fecha', 'horaInicio', 'horaFin', 'duracionTurnoMinutos'];
 const CAMPOS_BLOQUE = [...CAMPOS_BLOQUE_REQUERIDOS, 'terminaDiaSiguiente'];
 const CAMPOS_CREACION = ['doctorId', ...CAMPOS_BLOQUE_REQUERIDOS];
 
@@ -48,7 +48,7 @@ export async function estado(req: Request, res: Response) {
       duracionTurnoMinutos: null,
       fechaHoraTurno: { $gte: new Date() },
     });
-    const bloques = await tx.find(Agenda, { doctor });
+    const bloques = await tx.find(Agenda, { doctor, fecha: { $ne: null } }, { orderBy: { fecha: 'asc', horaInicio: 'asc' } });
     return {
       version: doctor.versionAgenda,
       activo: doctor.activo,
@@ -90,14 +90,15 @@ async function reemplazar(req: Request, res: Response, operacion: 'previsualizar
     }
     await recuperarDuraciones(tx, doctor);
     await tx.flush();
-    const impacto = await impactoAgenda(tx, doctor, bloques);
+    const anteriores = await tx.find(Agenda, { doctor, fecha: { $ne: null } });
+    const impacto = await impactoAgenda(tx, doctor, bloques, anteriores);
     if (operacion === 'previsualizar') return impacto;
     const hayExcepciones = impacto.excepciones.length > 0;
     const confirmacionPendiente = hayExcepciones && req.body.aceptarExcepciones !== true;
     if (req.body.token !== impacto.token || confirmacionPendiente) {
       throw new ConflictError('Revisá nuevamente el impacto y confirmá las reservas que se conservarán.');
     }
-    await tx.nativeDelete(Agenda, { doctor });
+    await tx.nativeDelete(Agenda, { doctor, fecha: { $ne: null } });
     for (const bloque of bloques) tx.create(Agenda, { doctor, ...datosBloque(bloque) });
     registrarCambio(tx, doctor, req.usuario!.id, bloques);
     return { version: doctor.versionAgenda };
@@ -106,9 +107,9 @@ async function reemplazar(req: Request, res: Response, operacion: 'previsualizar
 }
 
 export const previsualizar = (req: Request, res: Response) => reemplazar(req, res, 'previsualizar');
-export const guardarSemana = (req: Request, res: Response) => reemplazar(req, res, 'guardar');
+export const guardarAgenda = (req: Request, res: Response) => reemplazar(req, res, 'guardar');
 
-// Los accesos anteriores también deben respetar las reglas del editor semanal.
+// Los accesos anteriores también deben respetar las reglas del editor mensual.
 async function modificarUno(req: Request, res: Response, accion: 'add' | 'update' | 'remove') {
   const consulta = orm.em.fork();
   const id = accion === 'add' ? undefined : parsearIdNumerico(req.params.id);
@@ -139,15 +140,16 @@ async function modificarUno(req: Request, res: Response, accion: 'add' | 'update
       ...(agenda ? datosBloque(agenda) : {}),
       ...limpiarInput(input, CAMPOS_BLOQUE),
     } as BloqueHorario);
-    const bloques = actuales.filter(bloque => bloque.id !== id).map(datosBloque);
+    const bloques = actuales.filter(bloque => bloque.id !== id && bloque.fecha).map(datosBloque);
     if (accion !== 'remove') bloques.push(bloquePropuesto);
 
     validarBloques(bloques);
     await recuperarDuraciones(tx, doctor);
     await tx.flush();
-    const impacto = await impactoAgenda(tx, doctor, bloques);
+    const anteriores = await tx.find(Agenda, { doctor, fecha: { $ne: null } });
+    const impacto = await impactoAgenda(tx, doctor, bloques, anteriores);
     if (impacto.excepciones.length) {
-      throw new ConflictError('Usá el editor semanal para confirmar las reservas fuera de la nueva agenda.');
+      throw new ConflictError('Usá el editor mensual para confirmar las reservas fuera de la nueva agenda.');
     }
     let resultado = agenda;
     if (accion === 'add') resultado = tx.create(Agenda, { doctor, ...bloquePropuesto });

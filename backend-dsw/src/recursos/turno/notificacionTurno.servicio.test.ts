@@ -14,7 +14,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.find.mockResolvedValue([{ id: 5 }]);
   mocks.nativeUpdate.mockResolvedValue(1);
-  mocks.findOneOrFail.mockResolvedValue({ id: 5, tipo: 'cancelado', turno: { id: 2 }, intentos: 0 });
+  mocks.findOneOrFail.mockResolvedValue({ id: 5, tipo: 'cancelado', turno: { id: 2 }, intentos: 0, creadaEn: new Date() });
   mocks.enviar.mockResolvedValue('correo-id');
   mocks.obtenerTransporte.mockReturnValue(mocks.enviar);
 });
@@ -37,10 +37,40 @@ it.each([
     usuario: { nombre: 'Luis', email: 'paciente@example.com' },
   } as Turno;
 
-  encolarNotificacion({ create } as unknown as EntityManager, turno, 'asistido');
+  encolarNotificacion({ create } as unknown as EntityManager, turno, 'no_asistido');
 
   expect(create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
     texto: expect.stringContaining(` con ${nombreEsperado}.`),
+  }));
+});
+it.each([
+  ['recordatorio_24h', 'pendiente', 1, false],
+  ['recordatorio_24h', 'pendiente', 3, true],
+  ['recordatorio_2h', 'cancelado', 1, false],
+  ['recordatorio_2h', 'pendiente', -1, false],
+  ['recordatorio_2h', 'pendiente', 1, true],
+  ['no_asistido', 'cancelado', -1, false],
+  ['no_asistido', 'no_asistido', -1, true],
+] as const)('valida el aviso %s con estado %s y %i horas restantes', async (tipo, estado, horas, enviar) => {
+  mocks.findOneOrFail.mockResolvedValue({
+    id: 5, tipo, intentos: 0, creadaEn: new Date(),
+    turno: { id: 2, estado, fechaHoraTurno: new Date(Date.now() + horas * 3_600_000) },
+  });
+  await despacharNotificacionesTurnos();
+  expect(mocks.enviar).toHaveBeenCalledTimes(enviar ? 1 : 0);
+});
+
+it('envía el aviso de cancelación al correo del médico', () => {
+  const create = vi.fn();
+  const turno = {
+    fechaHoraTurno: new Date('2026-12-10T13:30:00Z'),
+    doctor: { usuario: { nombre: 'Ana', apellido: 'Pérez', email: 'medico@example.com' } },
+    usuario: { nombre: 'Luis', email: 'paciente@example.com' },
+  } as Turno;
+  encolarNotificacion({ create } as unknown as EntityManager, turno, 'cancelado_doctor');
+  expect(create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+    destinatario: 'medico@example.com',
+    tipo: 'cancelado_doctor',
   }));
 });
 

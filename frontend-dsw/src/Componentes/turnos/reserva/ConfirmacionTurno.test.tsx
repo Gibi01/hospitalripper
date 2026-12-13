@@ -9,6 +9,7 @@ const props = {
   especialidadId: 1,
   horario: '2026-10-13T13:00:00Z', obrasSociales: [{ id: 2, nombre: 'OSDE' }], obraSocialId: 2,
   cargandoObrasSociales: false, reservando: false, confirmado: false, error: null,
+  primeraConsulta: false, onPrimeraConsulta: vi.fn(),
   onObraSocial: vi.fn(), onConfirmar: vi.fn(), onCancelar: vi.fn(),
 };
 afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
@@ -67,5 +68,14 @@ it('exige elegir especialidad cuando el médico atiende más de una', () => {
   fireEvent.click(screen.getByRole('option', { name: 'Cardiología' }));
   expect(onEspecialidad).toHaveBeenCalledWith(2);
   rerender(<ConfirmacionTurno {...props} doctor={doctor} especialidadId={2} onEspecialidad={onEspecialidad} />);
+  expect(screen.getByRole('button', { name: 'Confirmar' })).toBeEnabled();
+});
+
+it('exige responder si es la primera consulta con el profesional', () => {
+  const { rerender } = render(<ConfirmacionTurno {...props} primeraConsulta={null} />);
+  expect(screen.getByRole('button', { name: 'Confirmar' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('radio', { name: 'Sí' }));
+  expect(props.onPrimeraConsulta).toHaveBeenCalledWith(true);
+  rerender(<ConfirmacionTurno {...props} primeraConsulta={false} />);
   expect(screen.getByRole('button', { name: 'Confirmar' })).toBeEnabled();
 });

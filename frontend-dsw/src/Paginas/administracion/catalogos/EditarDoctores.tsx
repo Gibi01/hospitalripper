@@ -1,3 +1,4 @@
+import { estilosAccionesCatalogo, estilosFilaCatalogo, estilosNombreCatalogo } from './estilosFilaCatalogo';
 import { claveNombreCatalogo } from '../../../Utilidades/nombreCatalogo';
 import { useEffect, useState } from "react";
 import {
@@ -49,7 +50,6 @@ export default function EditarDoctores() {
   const [errorBaja, setErrorBaja] = useState<string | null>(null);
 
   const cargarDoctores = () => {
-    setLoading(true);
     // siendo admin, getDoctores tambien trae los dados de baja
     Promise.all([getDoctores(), getEspecialidades()])
       .then(([docs, esps]) => {
@@ -78,6 +78,7 @@ export default function EditarDoctores() {
     try {
       await actualizarDoctor(editando.matricula, { especialidadIds, activo });
       setEditando(null);
+      setLoading(true);
       cargarDoctores();
     } catch (err) {
       setErrorForm(err instanceof Error ? err.message : "No se pudo actualizar.");
@@ -92,6 +93,7 @@ export default function EditarDoctores() {
     try {
       await darDeBajaDoctor(dandoBaja.matricula);
       setDandoBaja(null);
+      setLoading(true);
       cargarDoctores();
     } catch (err) {
       setErrorBaja(err instanceof Error ? err.message : "No se pudo dar de baja.");
@@ -124,12 +126,14 @@ export default function EditarDoctores() {
         {visibles.map((doc) => (
           <ListItem
             key={doc.matricula}
-            sx={{ borderBottom: 1, borderColor: 'divider', gap: 1, flexWrap: { xs: 'wrap', sm: 'nowrap' }, alignItems: 'center' }}
+            sx={estilosFilaCatalogo}
           >
             <ListItemText
               primary={
-                <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                  <span>{nombreProfesional(doc)}</span>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ alignItems: { xs: 'start', sm: 'center' } }}>
+                  <Box component="span" title={nombreProfesional(doc)} sx={estilosNombreCatalogo}>
+                    {nombreProfesional(doc)}
+                  </Box>
                   {doc.activo === false && <Chip size="small" color="default" label="Dado de baja" />}
                 </Stack>
               }
@@ -137,7 +141,7 @@ export default function EditarDoctores() {
                 doc.especialidades?.map((e) => e.descripcionEsp).join(", ") || "sin especialidad"
               }`}
             />
-              <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+              <Stack direction="row" spacing={1} sx={estilosAccionesCatalogo}>
                 <Button variant="outlined" size="small" aria-label={`Editar ${nombreProfesional(doc)}`} onClick={() => abrirEdicionDoctor(doc)}>
                   Editar
                 </Button>

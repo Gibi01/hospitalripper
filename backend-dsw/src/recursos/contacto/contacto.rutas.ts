@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { config } from '../../shared/config/config.js';
 import { obtenerTransporteCorreo } from '../../shared/correo/correo.js';
 import { BadRequestError, ErrorApi, ForbiddenError } from '../../shared/http/errores.js';
+import { nombrePresentacion } from '../../shared/catalogos/nombreCatalogo.js';
 
 const contactoRouter = Router();
 const ventanaMs = 15 * 60_000;
@@ -9,29 +10,31 @@ let finVentana = 0;
 let envios = 0;
 
 function validarTexto(valor: unknown, etiqueta: string, maximo: number): string {
-  const texto = typeof valor === 'string' ? valor.trim() : '';
-  if (!texto || texto.length > maximo) {
+  const texto = typeof valor === 'string' ? valor : '';
+  const limpio = texto.trim();
+  if (!limpio || texto.length > maximo) {
     throw new BadRequestError(`${etiqueta} debe tener entre 1 y ${maximo} caracteres.`);
   }
-  return texto;
+  return limpio;
+}
+
+function validarNombre(valor: unknown): string {
+  const nombre = validarTexto(valor, 'El nombre', 80);
+  if (!/^\p{L}[\p{L}\p{M}]*(?: +\p{L}[\p{L}\p{M}]*)*$/u.test(nombre)) {
+    throw new BadRequestError('El nombre solo puede contener letras y espacios.');
+  }
+  return nombrePresentacion(nombre);
 }
 
 contactoRouter.post('/', async (req, res) => {
   const origen = req.get('Origin');
   if (origen && origen !== config.auth.origin) throw new ForbiddenError('Origen de la solicitud no permitido');
-  const { nombre, apellido, dni, telefono, email, mensaje } = req.body ?? {};
+  const { nombre, email, mensaje } = req.body ?? {};
   const datos = {
-    nombre: validarTexto(nombre, 'El nombre', 80),
-    apellido: validarTexto(apellido, 'El apellido', 80),
-    dni: validarTexto(dni, 'El DNI', 8),
-    telefono: validarTexto(telefono, 'El teléfono', 30),
+    nombre: validarNombre(nombre),
     email: validarTexto(email, 'El correo', 254),
-    mensaje: validarTexto(mensaje, 'El mensaje', 3000),
+    mensaje: validarTexto(mensaje, 'El mensaje', 500),
   };
-  if (!/^\d{7,8}$/.test(datos.dni)) throw new BadRequestError('Ingresá un DNI de 7 u 8 dígitos.');
-  if (!/^\+?[\d() .-]+$/.test(datos.telefono) || datos.telefono.replace(/\D/g, '').length < 6) {
-    throw new BadRequestError('Ingresá un número de teléfono válido.');
-  }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(datos.email)) throw new BadRequestError('Ingresá un correo válido.');
 
   const enviarCorreo = obtenerTransporteCorreo();
@@ -55,9 +58,7 @@ contactoRouter.post('/', async (req, res) => {
       responderA: datos.email,
       asunto: 'Nuevo mensaje desde Hospital Ripper',
       texto: [
-        `Nombre: ${datos.nombre} ${datos.apellido}`,
-        `DNI: ${datos.dni}`,
-        `Teléfono: ${datos.telefono}`,
+        `Nombre: ${datos.nombre}`,
         `Correo: ${datos.email}`,
         '',
         datos.mensaje,

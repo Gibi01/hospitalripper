@@ -40,6 +40,9 @@ export class Turno {
   @Property({ nullable: true })
   duracionTurnoMinutos?: number;
 
+  @Property({ type: 'boolean', nullable: true })
+  primeraConsulta?: boolean;
+
   @Property()
   estado: EstadoTurno = 'pendiente';
 

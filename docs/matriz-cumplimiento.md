@@ -16,7 +16,7 @@ Los endpoints de esta tabla están bajo `/api`. Los nombres de pantallas remiten
 | F-02 | CRUD simple: ObraSocial | `/admin/carga`, `/admin/modificar` | `/obras-sociales` | Implementado; comprobar manejo de referencias desde turnos. |
 | F-03 | CRUD dependiente: Agenda | `/mi-agenda`, administración | `/agendas` | Parcial: operaciones presentes; validar el intervalo completo al editar un solo extremo horario. |
 | F-04 | Profesionales con filtro y detalle | `/doctores` → `/doctores/:matricula` | `GET /doctores`, `GET /doctores/:matricula`, `GET /turnos/disponibilidad` | Implementado: búsqueda, ficha consultada al backend y disponibilidad. Pendiente de prueba manual de extremo a extremo. |
-| F-05 | CU-01: reservar | Ficha de médico o `/especialidades/:id/turnos` | `POST /turnos` | Parcial: flujo presente; riesgo de doble reserva concurrente. |
+| F-05 | CU-01: reservar | Ficha de médico en `/doctores/:matricula` | `POST /turnos` | Parcial: flujo presente; riesgo de doble reserva concurrente. |
 | F-06 | CU-02: registrar asistencia | `/mis-turnos/atender` | `GET /turnos/atiendo`, `PATCH /turnos/:id/asistio`, `PATCH /turnos/:id/no-asistio` | Implementado; consume el turno de F-05. Verificar permisos y transiciones con resultados de pruebas. |
 | F-07 | CRUD adicional: MotivoCancelacion | Administración | `/motivos-cancelacion` | Implementado. |
 | F-08 | Gestión de Doctor | Administración | `/doctores` | Implementado para alta, consulta, cambios de especialidades y baja lógica; revisar edición de datos personales asociados a Usuario. |

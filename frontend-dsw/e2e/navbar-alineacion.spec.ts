@@ -48,7 +48,7 @@ for (const rol of ['invitado', 'paciente', 'doctor', 'admin']) {
       } else {
         expect(Math.abs(cajaLogo.x + cajaLogo.width / 2 - width / 2)).toBeLessThan(2);
         await banner.getByRole('button', { name: 'Abrir menú de navegación' }).click();
-        await expect(page.getByRole('menuitem', { name: rol === 'admin' ? 'Ver usuarios' : rol === 'doctor' ? 'Mi agenda' : 'Especialidades', exact: true })).toBeVisible();
+        await expect(page.getByRole('menuitem', { name: rol === 'admin' ? 'Ver usuarios' : rol === 'doctor' ? 'Mi agenda' : 'Sobre nosotros', exact: true })).toBeVisible();
         await page.keyboard.press('Escape');
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -56,11 +56,11 @@ for (const rol of ['invitado', 'paciente', 'doctor', 'admin']) {
       if (width === 390) {
         const pie = page.getByRole('contentinfo');
         await expect(pie).toHaveCSS('background-color', 'rgb(32, 33, 38)');
-        await expect(pie.getByRole('link')).toHaveCount(3);
+        await expect(pie.getByRole('link', { name: 'Sobre nosotros', exact: true })).toBeVisible();
         await pie.getByRole('link', { name: 'Contacto', exact: true }).click();
         await expect(page.getByRole('heading', { name: 'Contacto', exact: true })).toBeVisible();
         await expect(pie).toHaveCount(1);
-        await expect(pie.getByRole('link')).toHaveCount(3);
+        await expect(pie.getByRole('link', { name: 'Sobre nosotros', exact: true })).toBeVisible();
       }
     });
   }

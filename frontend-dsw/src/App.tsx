@@ -1,14 +1,15 @@
 import AdminUsuarioDetalle from './Paginas/administracion/usuarios/AdminUsuarioDetalle';
 import AdminAgendas from './Paginas/administracion/AdminAgendas';
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 
 import Inicio from "./Paginas/publicas/Inicio";
 import Contacto from "./Paginas/publicas/Contacto";
+import Privacidad from './Paginas/publicas/Privacidad';
+import PaginaNoEncontrada from './Paginas/publicas/PaginaNoEncontrada';
 import TrabajaConNosotros from './Paginas/publicas/TrabajaConNosotros';
 import Doctores from "./Paginas/doctores/Doctores";
 import DoctorDetalle from "./Paginas/doctores/DoctorDetalle";
-import Especialidades from "./Paginas/publicas/Especialidades";
-import EspecialidadTurnos from "./Paginas/turnos/EspecialidadTurnos";
+import SobreNosotros from "./Paginas/publicas/SobreNosotros";
 import Registro from "./Paginas/autenticacion/Registro";
 import Login from "./Paginas/autenticacion/Login";
 import RecuperarPassword from "./Paginas/autenticacion/RecuperarPassword";
@@ -36,12 +37,12 @@ function App() {
       </Route>
       <Route path="/" element={<Inicio />} />
       <Route path="/contacto" element={<Contacto />} />
+      <Route path="/privacidad" element={<Privacidad />} />
       <Route path="/trabaja-con-nosotros" element={<TrabajaConNosotros />} />
-      <Route path="/reserva" element={<Especialidades />} />
+      <Route path="/reserva" element={<Navigate to="/doctores" replace />} />
+      <Route path="/sobre-nosotros" element={<SobreNosotros />} />
       <Route path="/doctores" element={<Doctores />} />
       <Route path="/doctores/:matricula" element={<DoctorDetalle />} />
-      <Route path="/especialidades" element={<Especialidades />} />
-      <Route path="/especialidades/:id/turnos" element={<EspecialidadTurnos />} />
       <Route path="/registro" element={<Registro />} />
       <Route path="/login" element={<Login />} />
       <Route path="/recuperar-password" element={<RecuperarPassword />} />
@@ -77,6 +78,7 @@ function App() {
           </RutaPrivada>
         }
       />
+      <Route path="*" element={<PaginaNoEncontrada />} />
     </Routes>
   );
 }

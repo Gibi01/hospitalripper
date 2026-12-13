@@ -1,232 +1,203 @@
 import { useEffect, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import { Alert, Box, Button, Card, CardActionArea, Container, Dialog, DialogContent, DialogTitle, IconButton, Skeleton, Stack, Typography } from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
-import PhoneOutlined from '@mui/icons-material/PhoneOutlined';
-import PlaceOutlined from '@mui/icons-material/PlaceOutlined';
-import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
-import AssignmentOutlined from '@mui/icons-material/AssignmentOutlined';
-import ArrowForward from '@mui/icons-material/ArrowForward';
+import {
+  Accordion, AccordionDetails, AccordionSummary, Box, Button, Card, CardActionArea,
+  Container, Skeleton, Stack, Typography,
+} from '@mui/material';
 import ChevronRight from '@mui/icons-material/ChevronRight';
+import ArrowForward from '@mui/icons-material/ArrowForward';
+import ExpandMore from '@mui/icons-material/ExpandMore';
 import IconoEspecialidad from '../../Componentes/especialidades/IconoEspecialidad';
 import { getEspecialidades } from '../../Servicios/catalogos/especialidadesService';
+import { getDoctores } from '../../Servicios/doctores/doctoresService';
 import type { Especialidad } from '../../Tipos/dominio';
-import { interaccionEspecialidad } from '../../tema';
+import { colores } from '../../tema';
+import './paginas-institucionales.css';
 
-const estilos = {
-  portada: {
-    display: 'grid',
-    gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-    backgroundColor: 'background.paper',
-    border: '1px solid',
-    borderColor: 'divider',
-    borderRadius: 2,
-    overflow: 'hidden',
-  },
-  tituloPortada: {
-    color: 'primary.dark',
-    fontWeight: 750,
-    fontSize: { xs: '2.2rem', md: '3rem' },
-    lineHeight: 1.06,
-    letterSpacing: '-0.035em',
-    marginBottom: 2,
-  },
-  descripcionPortada: {
-    fontSize: { xs: '1rem', md: '1.15rem' },
-    marginBottom: 3,
-    color: 'text.secondary',
-  },
-  marcoImagen: {
-    margin: 0,
-    position: 'relative',
-    minHeight: { xs: 220, md: 390 },
-  },
-  imagenPortada: {
-    display: 'block',
-    width: '100%',
-    height: '100%',
-    position: { md: 'absolute' },
-    objectFit: 'cover',
-    maxHeight: { xs: 310, md: 'none' },
-    borderRadius: 2,
-  },
-  grillaEspecialidades: {
-    display: 'grid',
-    gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(3, minmax(0, 1fr))' },
-    gap: { xs: 1.5, md: 2 },
-  },
-  enlaceEspecialidad: {
-    padding: { xs: 2, md: 2.5 },
-    minHeight: 110,
-    height: '100%',
-    display: 'flex',
-    flexDirection: { xs: 'column', md: 'row' },
-    gap: 1.5,
-    textAlign: { xs: 'center', md: 'left' },
-    ...interaccionEspecialidad,
-  },
-  nombreEspecialidad: {
-    fontWeight: 600,
-    flex: 1,
-    overflowWrap: 'anywhere',
-  },
-  seccionPasos: {
-    backgroundColor: 'primary.light',
-    borderRadius: 3,
-    padding: { xs: 3, md: 4 },
-  },
-  listaPasos: {
-    margin: 0,
-    padding: 0,
-    listStyle: 'none',
-    display: 'grid',
-    gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' },
-    gap: 3,
-  },
-  numeroPaso: {
-    backgroundColor: 'primary.light',
-    color: 'primary.dark',
-    borderRadius: '50%',
-    width: 48,
-    height: 48,
-    flexShrink: 0,
-    display: 'grid',
-    placeItems: 'center',
-    fontSize: '1.4rem',
-    fontWeight: 700,
-  },
-  seccionContacto: {
-    marginTop: { xs: 4, md: 5 },
-    marginBottom: 2,
-    scrollMarginTop: 100,
-  },
-  grillaContacto: {
-    display: 'grid',
-    gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
-    gap: 2,
-  },
-  enlaceContacto: {
-    padding: 3,
-    display: 'flex',
-    justifyContent: 'flex-start',
-    gap: 2,
-  },
-  tituloDialogoContacto: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-};
-
-const DIRECCION = 'Silent Hill, Estados Unidos';
-// Número ficticio para la demostración; no habilitar llamadas reales.
-const TELEFONO = 'bebetón (555) 555-5555';
 const pasos = [
-  ['Elegí una especialidad', 'Buscá la especialidad o el profesional con quien querés atenderte.'],
-  ['Seleccioná fecha y horario', 'Elegí entre los turnos disponibles el que te resulte más cómodo.'],
-  ['Confirmá tu turno', 'Ingresá a tu cuenta o registrate y confirmá tu reserva.'],
+  'Elegí un profesional',
+  'Seleccioná un horario',
+  'Confirmá tu turno',
 ];
 
-export default function Inicio() {
-  const [contactoAbierto, setContactoAbierto] = useState(false);
-  const [especialidades, setEspecialidades] = useState<Especialidad[]>([]);
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState(false);
+const preguntas = [
+  {
+    id: 'cancelar',
+    titulo: '¿Cómo cancelo un turno?',
+    respuesta: 'Entrá a Mis turnos, abrí el detalle de un turno pendiente y elegí Cancelar turno. Podés hacerlo antes de la hora de inicio.',
+  },
+  {
+    id: 'primera-consulta',
+    titulo: '¿Qué significa primera consulta?',
+    respuesta: 'Elegí Sí si nunca te atendiste con ese profesional, aunque hayas reservado con otro médico del hospital.',
+  },
+  {
+    id: 'horarios',
+    titulo: '¿Qué hago si no hay horarios?',
+    respuesta: 'Probá otra fecha u otro profesional de la misma especialidad. Podés volver a consultar cuando se publiquen nuevos horarios.',
+  },
+];
+
+function AccesosEspecialidad() {
+  const [especialidades, setEspecialidades] = useState<Especialidad[] | null>(null);
+
   useEffect(() => {
-    let vigente = true;
-    getEspecialidades(true).then(datos => { if (vigente) setEspecialidades(datos); }) 
-      .catch(() => { if (vigente) setError(true); })
-      .finally(() => { if (vigente) setCargando(false); });
-    return () => { vigente = false; };
+    const consulta = new AbortController();
+    Promise.all([getEspecialidades(true), getDoctores({ conAgenda: true }, consulta.signal)])
+      .then(([catalogo, doctores]) => {
+        if (consulta.signal.aborted) return;
+        const ids = new Set(doctores.flatMap(doctor => (doctor.especialidades ?? []).map(esp => esp.idEspecialidad)));
+        const disponibles = catalogo.filter(esp => ids.has(esp.idEspecialidad))
+          .sort((a, b) => a.descripcionEsp.localeCompare(b.descripcionEsp, 'es-AR'));
+        setEspecialidades(disponibles.slice(0, 3));
+      })
+      .catch(() => { if (!consulta.signal.aborted) setEspecialidades([]); });
+
+    return () => consulta.abort();
   }, []);
 
-  return <>
-    <Container maxWidth="lg" sx={{ paddingY: { xs: 2, md: 4 } }}>
-      <Box component="section" aria-labelledby="inicio-titulo" sx={estilos.portada}>
-        <Box sx={{ padding: { xs: 3, md: 5 }, alignSelf: 'center' }}>
-          <Typography id="inicio-titulo" component="h1" sx={estilos.tituloPortada}>Tu próxima consulta, más simple.</Typography>
-          <Typography sx={estilos.descripcionPortada}>Encontrá tu especialidad y reservá un turno online.</Typography>
-          <Stack direction={{ xs: 'column', sm: 'row', md: 'column', lg: 'row' }} spacing={1.5}>
-            <Button component={RouterLink} to="/reserva" variant="contained" startIcon={<CalendarMonthOutlined />}>Reservar un turno</Button>
-            <Button
-              component={RouterLink}
-              to="/mis-turnos?pendientes=1"
-              variant="outlined"
-              startIcon={<AssignmentOutlined />}
-            >Ver mis turnos</Button>
-          </Stack>
-        </Box>
-        <Box component="figure" sx={estilos.marcoImagen}>
-          <Box
-            component="img"
-            src="/images/inicio-raiden-doctor.png"
-            alt="Raiden vestido de médico atiende a un paciente en el consultorio"
-            fetchPriority="high"
-            width={1536}
-            height={1024}
-            sx={estilos.imagenPortada}
-          />
-        </Box>
+  if (especialidades?.length === 0) return null;
+
+  return (
+    <Box component="section" aria-labelledby="inicio-especialidades" aria-busy={especialidades === null}>
+      <Typography id="inicio-especialidades" component="h2" variant="inherit" className="institucional-encabezado institucional-subrayado" sx={{ marginBottom: 3 }}>
+        Buscá por especialidad
+      </Typography>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' }, gap: 2 }}>
+        {especialidades === null
+          ? pasos.map(paso => <Skeleton key={paso} variant="rounded" height={84} />)
+          : especialidades.map(({ idEspecialidad, descripcionEsp, icono }) => (
+            <Card key={idEspecialidad} variant="outlined">
+              <CardActionArea
+                component={RouterLink}
+                to={`/doctores?especialidadId=${idEspecialidad}`}
+                sx={{ display: 'flex', justifyContent: 'flex-start', gap: 1.5, minHeight: 84, height: '100%', padding: 2 }}
+              >
+                <IconoEspecialidad icono={icono} />
+                <Typography sx={{ fontWeight: 700, flex: 1, overflowWrap: 'anywhere' }}>{descripcionEsp}</Typography>
+                <ChevronRight color="secondary" />
+              </CardActionArea>
+            </Card>
+          ))}
       </Box>
-      <Box component="section" aria-labelledby="inicio-especialidades" sx={{ marginY: { xs: 4, md: 5 } }}>
-        <Typography id="inicio-especialidades" component="h2" variant="h4" sx={{ marginBottom: 2.5 }}>Encontrá tu especialidad</Typography>
-        {error ? <Alert severity="warning">No pudimos cargar las especialidades. Intentá nuevamente desde el listado.</Alert>
-          : !cargando && especialidades.length === 0 ? <Alert severity="info">Por el momento no hay especialidades disponibles.</Alert>
-            : <Box sx={estilos.grillaEspecialidades}>
-              {cargando ? Array.from({ length: 6 }, (_, i) => <Skeleton key={i} variant="rounded" height={110} />)
-                : especialidades.slice(0, 6).map(esp => <Card key={esp.idEspecialidad} variant="outlined" sx={{ borderColor: 'divider' }}>
-                  <CardActionArea
-                    component={RouterLink}
-                    to={`/especialidades/${esp.idEspecialidad}/turnos`}
-                    sx={estilos.enlaceEspecialidad}
-                  >
-                    <IconoEspecialidad icono={esp.icono} />
-                    <Typography sx={estilos.nombreEspecialidad}>{esp.descripcionEsp}</Typography>
-                    <ChevronRight sx={{ display: { xs: 'none', md: 'block' } }} />
-                  </CardActionArea>
-                </Card>)}
-            </Box>}
-        <Box sx={{ textAlign: 'center', marginTop: 2 }}><Button component={RouterLink} to="/especialidades" endIcon={<ArrowForward />}>
-        Ver todas las especialidades</Button></Box>
-      </Box>
-      <Box component="section" aria-labelledby="inicio-pasos" sx={estilos.seccionPasos}>
-        <Typography id="inicio-pasos" component="h2" variant="h4" sx={{ marginBottom: 3 }}>Reservá en 3 pasos</Typography>
-        <Box component="ol" sx={estilos.listaPasos}>
-          {pasos.map(([titulo, descripcion], i) => <Stack component="li" key={titulo} direction="row" spacing={2}>
-            <Box aria-hidden="true" sx={estilos.numeroPaso}>{i + 1}</Box>
-            <Box><Typography component="h3" variant="h6" sx={{ marginBottom: 0.5 }}>{titulo}</Typography><Typography color="text.secondary">{descripcion}</Typography></Box>
-          </Stack>)}
-        </Box>
-      </Box>
-      <Box component="section" id="contacto" aria-labelledby="inicio-contacto" sx={estilos.seccionContacto}>
-        <Typography id="inicio-contacto" component="h2" variant="h4" sx={{ marginBottom: 2.5 }}>¿Necesitás ayuda?</Typography>
-        <Box sx={estilos.grillaContacto}>
-          <Card variant="outlined" sx={{ borderColor: 'divider' }}><CardActionArea onClick={() => setContactoAbierto(true)} sx={estilos.enlaceContacto}>
-            <PhoneOutlined color="primary" sx={{ fontSize: 36 }} /><Box><Typography component="h3" variant="h6">Consultar por teléfono</Typography><Typography color="text.secondary">{TELEFONO} </Typography></Box>
-          </CardActionArea></Card>
-          <Card variant="outlined" sx={{ borderColor: 'divider' }}><CardActionArea
-            component="a"
-            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(DIRECCION)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Cómo llegar a ${DIRECCION} (abre en otra pestaña)`}
-            sx={estilos.enlaceContacto}
-          >
-            <PlaceOutlined color="primary" sx={{ fontSize: 36 }} /><Box><Typography component="h3" variant="h6">Cómo llegar</Typography><Typography color="text.secondary">{DIRECCION}</Typography></Box>
-          </CardActionArea></Card>
-        </Box>
-      </Box>
-    </Container>
-    <Dialog
-      open={contactoAbierto}
-      onClose={() => setContactoAbierto(false)}
-      maxWidth="xs"
-      fullWidth
-      aria-labelledby="contacto-titulo"
-    >
-      <DialogTitle id="contacto-titulo" sx={estilos.tituloDialogoContacto}>Contacto telefónico<IconButton aria-label="Cerrar contacto" onClick={() => setContactoAbierto(false)}><CloseIcon /></IconButton></DialogTitle>
-      <DialogContent><Typography variant="h5" sx={{ marginBottom: 2 }}>{TELEFONO}</Typography><Alert severity="info">Número ficticio de demostración. Para reservar un turno, usá la reserva online.</Alert><Button component={RouterLink} to="/reserva" variant="contained" sx={{ marginTop: 2 }}>Reservar un turno</Button></DialogContent>
-    </Dialog>
-  </>;
+    </Box>
+  );
 }
 
+export default function Inicio() {
+  return (
+    <Container maxWidth="lg" sx={{ paddingY: { xs: 3, md: 5 } }}>
+      <Stack spacing={{ xs: 5, md: 6 }}>
+        <Box component="section" className="institucional-portada" aria-labelledby="inicio-titulo">
+          <Box className="institucional-portada-texto">
+            <Typography id="inicio-titulo" component="h1" variant="inherit" className="institucional-titulo">
+              Tu próxima consulta, más <span className="institucional-palabra-destacada">simple.</span>
+            </Typography>
+            <Typography sx={{ marginY: 2.5, color: 'primary.light' }}>
+              Explorá la reserva online en esta demo universitaria. Los turnos son simulados y no brindan atención médica.
+            </Typography>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ flexWrap: 'wrap', rowGap: 1.5 }}>
+              <Button
+                component={RouterLink}
+                to="/doctores"
+                variant="contained"
+                sx={{ bgcolor: 'primary.light', color: 'primary.dark', '&:hover': { bgcolor: 'common.white' } }}
+              >
+                Reservar un turno
+              </Button>
+              <Button component={RouterLink} to="/mis-turnos?pendientes=1" variant="outlined"
+                sx={{ color: 'common.white', borderColor: 'common.white', '&:hover': { borderColor: 'common.white', bgcolor: 'rgb(255 255 255 / 12%)' } }}>
+                Ver mis turnos
+              </Button>
+            </Stack>
+          </Box>
+          <Box className="institucional-portada-imagen">
+            <img
+              className="institucional-imagen"
+              src="/images/inicio-raiden-doctor.png"
+              alt="Raiden vestido de médico atiende a un paciente en el consultorio"
+              width={1536}
+              height={1024}
+              fetchPriority="high"
+            />
+          </Box>
+        </Box>
+
+        <AccesosEspecialidad />
+
+        <Box component="section" aria-labelledby="inicio-pasos" sx={{ bgcolor: colores.grafitoClaro, padding: { xs: 2.5, md: 3 }, borderRadius: 3 }}>
+          <Typography id="inicio-pasos" component="h2" variant="inherit" className="institucional-encabezado institucional-subrayado" sx={{ marginBottom: 3 }}>
+            Reservá en 3 pasos
+          </Typography>
+          <Box component="ol" sx={{
+            margin: 0, padding: { xs: 2, md: 2.5 }, listStyle: 'none', bgcolor: 'background.paper', borderRadius: 2,
+            display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' }, gap: '32px',
+          }}>
+            {pasos.map((paso, i) => (
+              <Stack component="li" key={paso} direction="row" spacing={1.5} useFlexGap sx={{ alignItems: 'center', position: 'relative' }}>
+                <Box component="span" aria-hidden="true" sx={{
+                  bgcolor: 'primary.light', color: 'secondary.main', borderRadius: '50%', width: 44, height: 44,
+                  flexShrink: 0, display: 'grid', placeItems: 'center', fontSize: '1.3rem', fontWeight: 800,
+                }}>
+                  {i + 1}
+                </Box>
+                <Typography sx={{ fontWeight: 750 }}>{paso}</Typography>
+                {i < pasos.length - 1 && (
+                  <ArrowForward aria-hidden="true" color="primary" sx={{
+                    position: 'absolute', fontSize: 24,
+                    left: { xs: 'calc(50% - 12px)', md: 'auto' }, right: { md: -28 },
+                    top: { md: 'calc(50% - 12px)' }, bottom: { xs: -28, md: 'auto' },
+                    transform: { xs: 'rotate(90deg)', md: 'none' },
+                    '& path': { stroke: 'currentColor', strokeWidth: 1.25, strokeLinejoin: 'round' },
+                  }} />
+                )}
+              </Stack>
+            ))}
+          </Box>
+        </Box>
+
+        <Box component="section" aria-labelledby="inicio-preguntas">
+          <Typography id="inicio-preguntas" component="h2" variant="inherit" className="institucional-encabezado institucional-subrayado" sx={{ marginBottom: 3 }}>
+            Preguntas frecuentes
+          </Typography>
+          <Stack spacing={1}>
+            {preguntas.map(({ id, titulo, respuesta }) => (
+              <Accordion key={id} disableGutters variant="outlined" sx={{ borderRadius: 2, '&::before': { display: 'none' } }}>
+                <AccordionSummary id={`pregunta-${id}`} aria-controls={`respuesta-${id}`} expandIcon={<ExpandMore />}>
+                  <Typography sx={{ fontWeight: 700 }}>{titulo}</Typography>
+                </AccordionSummary>
+                <AccordionDetails>
+                  <Typography color="text.secondary">{respuesta}</Typography>
+                </AccordionDetails>
+              </Accordion>
+            ))}
+          </Stack>
+        </Box>
+
+        <Box component="section" className="institucional-historia-enlace" aria-labelledby="inicio-historia">
+          <Box className="institucional-portada-imagen">
+            <img
+              className="institucional-imagen"
+              src="/images/historia-inicio.webp"
+              alt="Sundowner, vestido de médico, en la entrada del hospital ficticio."
+              width={900}
+              height={600}
+              loading="lazy"
+            />
+          </Box>
+          <Box className="institucional-historia-texto">
+            <Typography id="inicio-historia" component="h2" className="institucional-encabezado institucional-subrayado" variant="inherit" sx={{ color: 'common.white', marginBottom: 2 }}>
+              Conocé nuestra historia
+            </Typography>
+            <Typography sx={{ color: 'primary.light', marginBottom: 1.5 }}>
+              Todo empezó en un consultorio de barrio en Rosario.
+            </Typography>
+            <Button component={RouterLink} to="/sobre-nosotros" endIcon={<ChevronRight />} sx={{ color: 'common.white', paddingInline: 0 }}>
+              Sobre nosotros
+            </Button>
+          </Box>
+        </Box>
+      </Stack>
+    </Container>
+  );
+}

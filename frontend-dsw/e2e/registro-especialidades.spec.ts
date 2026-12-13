@@ -36,23 +36,10 @@ test('el registro exitoso inicia sesión sin pedir otro login', async ({ page })
   await expect(page.getByRole('img', { name: 'Ana Test' })).toBeVisible();
 });
 
-test('busca especialidades sin distinguir mayúsculas ni tildes y permite elegir un resultado', async ({ page }) => {
-  await page.route('**/api/especialidades{,?conMedicosActivos=true}', (route) => route.fulfill({ json: { data: [
-    { idEspecialidad: 1, descripcionEsp: 'Clínica médica' },
-    { idEspecialidad: 2, descripcionEsp: 'Traumatología' },
-    { idEspecialidad: 3, descripcionEsp: 'Cardiología' },
-  ] } }));
-  const solicitud = page.waitForRequest(req => req.url().includes('/api/especialidades?conMedicosActivos=true'));
+test('el enlace anterior de reservas lleva al directorio de doctores', async ({ page }) => {
+  await page.route('**/api/doctores?conAgenda=true', ruta => ruta.fulfill({ json: { data: [] } }));
+  await page.route('**/api/especialidades?conMedicosActivos=true', ruta => ruta.fulfill({ json: { data: [] } }));
   await page.goto('/reserva');
-  await solicitud;
-  const busqueda = page.getByRole('textbox', { name: 'Buscar especialidad por nombre' });
-  await busqueda.fill('  CLINICA  ');
-  await expect(page.getByRole('button', { name: 'Clínica médica', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Traumatología', exact: true })).toHaveCount(0);
-  await busqueda.fill('sin coincidencias');
-  await expect(page.getByText('No se encontraron especialidades con ese nombre.')).toBeVisible();
-  await busqueda.fill('');
-  await expect(page.getByRole('button', { name: 'Traumatología', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Cardiología', exact: true }).click();
-  await expect(page).toHaveURL(/\/especialidades\/3\/turnos$/);
+  await expect(page).toHaveURL(/\/doctores$/);
+  await expect(page.getByRole('heading', { name: 'Doctores', exact: true })).toBeVisible();
 });

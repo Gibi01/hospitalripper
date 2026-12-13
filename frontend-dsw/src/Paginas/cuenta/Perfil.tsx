@@ -17,7 +17,7 @@ import {
   DialogActions,
 } from "@mui/material";
 import HistoryIcon from "@mui/icons-material/History";
-import { useAuth } from "../../Contextos/AuthContext";
+import { useAuth } from "../../Contextos/useAuth";
 import { obtenerPerfil, actualizarPerfil } from "../../Servicios/usuarios/usuarioService";
 import { getMisDatosDeDoctor } from "../../Servicios/doctores/doctoresService";
 import { getEspecialidades } from "../../Servicios/catalogos/especialidadesService";
@@ -281,7 +281,9 @@ export default function Perfil() {
           {guardadoOk && <Alert severity="success" sx={{ marginBottom: 2 }}>{mensajeGuardadoOk}</Alert>}
           {errorGuardar && <Alert severity="error" sx={{ marginBottom: 2 }}>{errorGuardar}</Alert>}
 
-          <Typography variant="h6" component="h2" gutterBottom>Datos de contacto</Typography>
+          <Typography variant="h6" component="h2" sx={{ marginBottom: { xs: 2, sm: '0.35em' } }}>
+            Datos de contacto
+          </Typography>
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}>
             <TextField
               fullWidth

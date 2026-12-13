@@ -1,34 +1,32 @@
 import { test, expect } from '@playwright/test';
 
-for (const especialidad of [false, true]) {
-  test(`actualiza el día después de una reserva simultánea por ${especialidad ? 'especialidad' : 'doctor'}`, async ({ page }) => {
-    await page.clock.setFixedTime(new Date('2030-11-03T06:00:00-03:00'));
-    const doctor = { matricula: 700001, nombre: 'Martín', apellido: 'López', especialidades: [{ idEspecialidad: 1, descripcionEsp: "Clínica médica" }] };
-    await page.route('**/api/auth/get-session', r => r.fulfill({ json: { user: { id: 'test', role: 'paciente' }, session: { id: 'test', userId: 'test', expiresAt: '2035-01-01' } } }));
-    await page.route('**/api/usuarios/me', r => r.fulfill({ json: { data: { id: 1, nombre: 'Ana', apellido: 'Test', rol: 'paciente' } } }));
-    await page.route('**/api/doctores/700001', r => r.fulfill({ json: { data: doctor } }));
-    await page.route('**/api/obras-sociales', r => r.fulfill({ json: { data: [] } }));
-    let ocupado = false;
-    await page.route('**/api/turnos/**', r => {
-      const path = new URL(r.request().url()).pathname;
-      const horarios = ocupado ? ['2030-11-03T09:20:00-03:00'] : ['2030-11-03T09:00:00-03:00', '2030-11-03T09:20:00-03:00'];
-      return r.fulfill({ json: { data: path.includes('disponibilidad-mes') ? ['2030-11-03'] : especialidad ? horarios.map(fechaHoraTurno => ({ fechaHoraTurno, doctor })) : horarios } });
-    });
-    await page.route('**/api/turnos', r => { ocupado = true; return r.fulfill({ status: 409, json: { message: 'Horario ocupado' } }); });
-    await page.goto(especialidad ? '/especialidades/1/turnos' : '/doctores/700001');
-    await page.getByRole('button', { name: '09:00', exact: true }).click();
-    await page.getByRole('button', { name: 'Continuar' }).click();
-    if (especialidad) await page.getByRole('button', { name: /Martín López/ }).click();
-    await page.getByRole('combobox').click();
-    await page.getByRole('option', { name: 'Sin obra social', exact: true }).click();
-    await page.getByRole('button', { name: 'Confirmar', exact: true }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByText('El horario que elegiste ya no está disponible. Elegí otro horario.')).toBeVisible();
-    await expect(page.getByRole('button', { name: '09:00', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: '09:20', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Continuar' })).toHaveCount(0);
+test(`actualiza el día después de una reserva simultánea por doctor`, async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2030-11-03T06:00:00-03:00'));
+  const doctor = { matricula: 700001, nombre: 'Martín', apellido: 'López', especialidades: [{ idEspecialidad: 1, descripcionEsp: "Clínica médica" }] };
+  await page.route('**/api/auth/get-session', r => r.fulfill({ json: { user: { id: 'test', role: 'paciente' }, session: { id: 'test', userId: 'test', expiresAt: '2035-01-01' } } }));
+  await page.route('**/api/usuarios/me', r => r.fulfill({ json: { data: { id: 1, nombre: 'Ana', apellido: 'Test', rol: 'paciente' } } }));
+  await page.route('**/api/doctores/700001', r => r.fulfill({ json: { data: doctor } }));
+  await page.route('**/api/obras-sociales', r => r.fulfill({ json: { data: [] } }));
+  let ocupado = false;
+  await page.route('**/api/turnos/**', r => {
+    const path = new URL(r.request().url()).pathname;
+    const horarios = ocupado ? ['2030-11-03T09:20:00-03:00'] : ['2030-11-03T09:00:00-03:00', '2030-11-03T09:20:00-03:00'];
+    return r.fulfill({ json: { data: path.includes('disponibilidad-mes') ? ['2030-11-03'] : horarios } });
   });
-}
+  await page.route('**/api/turnos', r => { ocupado = true; return r.fulfill({ status: 409, json: { message: 'Horario ocupado' } }); });
+  await page.goto('/doctores/700001');
+  await page.getByRole('button', { name: '09:00', exact: true }).click();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByRole('combobox').click();
+  await page.getByRole('option', { name: 'Sin obra social', exact: true }).click();
+  await page.getByRole('radio', { name: 'No', exact: true }).check();
+  await page.getByRole('button', { name: 'Confirmar', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('El horario que elegiste ya no está disponible. Elegí otro horario.')).toBeVisible();
+  await expect(page.getByRole('button', { name: '09:00', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '09:20', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continuar' })).toHaveCount(0);
+});
 
 for (const width of [320, 390, 760, 1440]) {
   test(`agenda de 24 horas agrupada y continuación nocturna a ${width}px`, async ({ page }, info) => {

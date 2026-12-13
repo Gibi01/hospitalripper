@@ -19,8 +19,8 @@ El trabajo se realiza individualmente con autorización docente, según lo infor
 ### Descripción
 
 Hospital Ripper es un sistema de gestión de turnos para un sanatorio.
-Los pacientes consultan especialidades y profesionales, eligen un horario disponible y reservan su atención.
-Los médicos administran sus agendas y registran la asistencia de los pacientes.
+Los pacientes buscan profesionales por nombre o especialidad, eligen un horario disponible y reservan su atención.
+Los médicos administran su disponibilidad por fecha, registran asistencia y pueden cancelar sus consultas desde la creación del turno, con aviso al paciente.
 El administrador mantiene los profesionales y los catálogos necesarios para operar el sistema.
 
 ### Tecnologías
@@ -46,7 +46,7 @@ classDiagram
     }
     class Especialidad
     class Agenda {
-        diaSemana
+        fecha
         horaInicio
         horaFin
         duracionTurnoMinutos
@@ -60,7 +60,7 @@ classDiagram
     class MotivoCancelacion
     Usuario "1" -- "0..1" Doctor : cuenta profesional
     Doctor "0..*" -- "0..*" Especialidad : especialidades
-    Doctor "1" -- "0..*" Agenda : disponibilidad semanal
+    Doctor "1" -- "0..*" Agenda : disponibilidad por fecha
     Usuario "1" -- "0..*" Turno : reserva
     Doctor "1" -- "0..*" Turno : atiende
     ObraSocial "0..1" -- "0..*" Turno : cobertura
@@ -90,7 +90,7 @@ Se seleccionan dos casos de uso relacionados: **CU-01 reservar un turno** y **CU
 
 - **Actor:** usuario autenticado que solicita atención.
 - **Precondiciones:** médico activo, agenda configurada y horario futuro disponible.
-- **Flujo:** consultar profesionales o especialidades; elegir fecha y horario; seleccionar cobertura cuando corresponda; confirmar la reserva.
+- **Flujo:** buscar un profesional; elegir fecha y horario; indicar cobertura y si es la primera consulta con ese médico; confirmar la reserva.
 - **Resultado:** turno pendiente asociado al paciente y al médico, consultable en el historial del paciente y en el listado de atención del médico.
 - **Alternativas:** solicitar inicio de sesión; rechazar horarios fuera de agenda, pasados u ocupados; informar errores de reserva.
 - **Pendiente conocido:** garantizar que dos solicitudes simultáneas no reserven el mismo horario.
@@ -111,7 +111,6 @@ Se seleccionan dos casos de uso relacionados: **CU-01 reservar un turno** y **CU
 - Alta, edición y baja lógica de profesionales.
 - Consulta administrativa de usuarios por nombre, rol, estado y antigüedad.
 - Selección de iconos para especialidades.
-- Exploración de disponibilidad por especialidad como variante de CU-01.
 - Procesamiento automático de inasistencias y notificaciones, cuya operación depende de configuración y verificación.
 
 La recuperación de contraseña no se presenta como una función terminada: su integración estaba pendiente en la revisión inicial.

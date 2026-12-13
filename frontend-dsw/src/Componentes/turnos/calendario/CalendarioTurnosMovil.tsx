@@ -129,7 +129,8 @@ export default function CalendarioTurnosMovil({ turnos, medico, onRango, onSelec
   };
   const ordenados = [...turnos].sort((a, b) => Date.parse(a.fechaHoraTurno) - Date.parse(b.fechaHoraTurno) || a.id - b.id);
   const dias = Array.from({ length: vista === 'semana' ? 7 : 1 }, (_, i) => vista === 'semana' ? sumarDias(desdeDia, i) : dia);
-  const grupos = dias.map(fecha => ({ fecha, turnos: ordenados.filter(t => enDia(t, fecha)) })).filter(g => vista !== 'semana' || g.turnos.length);
+  const grupos = dias.map(fecha => ({ fecha, turnos: ordenados.filter(t => enDia(t, fecha)) }))
+    .filter(g => vista !== 'semana' || g.fecha === hoy || g.turnos.length);
   const titulo = vista === 'mes' ? formatoMes.format(fechaUTC(dia)) : vista === 'dia' ? formatoDia.format(fechaUTC(dia))
     : `${formatoDia.format(fechaUTC(desdeDia))} – ${formatoDia.format(fechaUTC(sumarDias(hastaDia, -1)))}`;
 
@@ -183,8 +184,12 @@ export default function CalendarioTurnosMovil({ turnos, medico, onRango, onSelec
               minHeight: 56,
               padding: 0.5,
               flexDirection: 'column',
-              backgroundColor: esHoy && fecha !== dia ? 'primary.light' : undefined,
-              color: fecha === dia ? 'primary.contrastText' : actual ? 'text.primary' : 'text.secondary',
+              color: fecha === dia || esHoy ? 'primary.contrastText' : actual ? 'text.primary' : 'text.secondary',
+              '&[aria-current="date"]': {
+                backgroundColor: 'primary.main',
+                fontWeight: 700,
+                '&:hover': { backgroundColor: 'primary.dark' },
+              },
             }}
           >
             <span>{Number(fecha.slice(-2))}</span>
@@ -201,7 +206,11 @@ export default function CalendarioTurnosMovil({ turnos, medico, onRango, onSelec
     {!cargando && <Stack spacing={2} sx={{ marginTop: 2 }}>
       {!grupos.length && <Alert severity="info">No hay turnos en esta semana con los filtros seleccionados.</Alert>}
       {grupos.map(grupo => <Box component="section" key={grupo.fecha} aria-label={formatoDia.format(fechaUTC(grupo.fecha))}>
-        <Typography component="h4" variant="subtitle1" aria-live={vista === "mes" ? "polite" : undefined} sx={estilos.encabezadoFecha}>{formatoDia.format(fechaUTC(grupo.fecha))} · {grupo.turnos.length} {grupo.turnos.length === 1 ? 'turno' : 'turnos'}</Typography>
+        <Typography component="h4" variant="subtitle1" aria-current={grupo.fecha === hoy ? 'date' : undefined}
+          aria-live={vista === 'mes' ? 'polite' : undefined}
+          sx={grupo.fecha === hoy ? { ...estilos.encabezadoFecha, bgcolor: 'primary.main', color: 'primary.contrastText' } : estilos.encabezadoFecha}>
+          {grupo.fecha === hoy && 'Hoy · '}{formatoDia.format(fechaUTC(grupo.fecha))} · {grupo.turnos.length} {grupo.turnos.length === 1 ? 'turno' : 'turnos'}
+        </Typography>
         {!grupo.turnos.length && <Alert severity="info">No hay turnos para este día.</Alert>}
         <Stack spacing={1.5}>{grupo.turnos.map(t => {
           const inicio = new Date(t.fechaHoraTurno);

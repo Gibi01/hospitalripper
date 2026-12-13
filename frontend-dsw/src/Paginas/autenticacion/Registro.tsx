@@ -18,7 +18,7 @@ import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import type { RegistroUsuarioForm } from "../../Tipos/dominio";
 import { registrar } from "../../Servicios/autenticacion/authService";
-import { useAuth } from '../../Contextos/AuthContext';
+import { useAuth } from '../../Contextos/useAuth';
 import { destinoTrasAutenticacion } from '../../Servicios/turnos/reservaPendiente';
 
 const initialForm: RegistroUsuarioForm = {
@@ -101,6 +101,7 @@ export default function Registro() {
         <Typography variant="h4" component="h1" gutterBottom>
           Crear cuenta
         </Typography>
+        <Typography>Usá un DNI ficticio. Los turnos son simulados y no brindan atención médica.</Typography>
         </EncabezadoPagina>
 
         {state.mensaje && (
@@ -214,6 +215,11 @@ export default function Registro() {
               />
             </Grid>
           </Grid>
+
+          <Typography variant="body2" color="text.secondary" sx={{ marginTop: 2 }}>
+            Usamos tus datos para gestionar tu cuenta de prueba y sus turnos. Consultá nuestra{' '}
+            <Link component={RouterLink} to="/privacidad">política de privacidad</Link>.
+          </Typography>
 
           <Button
             type="submit"

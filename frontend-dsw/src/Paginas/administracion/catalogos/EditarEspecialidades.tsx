@@ -1,3 +1,4 @@
+import { estilosAccionesCatalogo, estilosFilaCatalogo, estilosNombreCatalogo } from './estilosFilaCatalogo';
 import { claveNombreCatalogo } from '../../../Utilidades/nombreCatalogo';
 import { useEffect, useState } from "react";
 import {
@@ -45,7 +46,6 @@ export default function EditarEspecialidades() {
   const [errorBorrar, setErrorBorrar] = useState<string | null>(null);
 
   const cargarEspecialidades = () => {
-    setLoading(true);
     getEspecialidades()
       .then(setEspecialidades)
       .catch((err) =>
@@ -72,6 +72,7 @@ export default function EditarEspecialidades() {
     try {
       await actualizarEspecialidad(editando.idEspecialidad, { descripcionEsp: descripcion, icono });
       setEditando(null);
+      setLoading(true);
       cargarEspecialidades();
     } catch (err) {
       setErrorForm(err instanceof Error ? err.message : "No se pudo actualizar.");
@@ -86,6 +87,7 @@ export default function EditarEspecialidades() {
     try {
       await eliminarEspecialidad(borrando.idEspecialidad);
       setBorrando(null);
+      setLoading(true);
       cargarEspecialidades();
     } catch (err) {
       setErrorBorrar(err instanceof Error ? err.message : "No se pudo eliminar.");
@@ -118,15 +120,21 @@ export default function EditarEspecialidades() {
         {visibles.map((esp) => (
           <ListItem
             key={esp.idEspecialidad}
-            sx={{ borderBottom: 1, borderColor: 'divider', gap: 1, flexWrap: { xs: 'wrap', sm: 'nowrap' }, alignItems: 'center' }}
+            sx={estilosFilaCatalogo}
           >
-            <Box sx={{ marginRight: 2 }}><IconoEspecialidad icono={esp.icono} /></Box>
+            <Box sx={{
+              marginRight: { xs: 0, sm: 2 },
+              flexShrink: 0,
+              '& > span': { width: { xs: 28, sm: 36 }, height: { xs: 28, sm: 36 } },
+            }}>
+              <IconoEspecialidad icono={esp.icono} />
+            </Box>
             <ListItemText
               primary={esp.descripcionEsp}
               secondary={`Id ${esp.idEspecialidad}`}
-              sx={{ overflowWrap: 'anywhere' }}
+              slotProps={{ primary: { sx: estilosNombreCatalogo, title: esp.descripcionEsp } }}
             />
-              <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+              <Stack direction="row" spacing={1} sx={estilosAccionesCatalogo}>
                 <Button
                   aria-label={`Editar ${esp.descripcionEsp}`}
                  

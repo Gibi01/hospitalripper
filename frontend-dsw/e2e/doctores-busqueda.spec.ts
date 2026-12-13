@@ -35,3 +35,24 @@ test('buscar por nombre agrupa las pulsaciones en una sola petición', async ({ 
   expect(peticiones).toBe(peticionesIniciales + 1);
   await expect(page).toHaveURL(/nombre=Ana/);
 });
+
+test('filtra por especialidad y la preselecciona al abrir la ficha', async ({ page }) => {
+  const cardiologia = { idEspecialidad: 1, descripcionEsp: 'Cardiología' };
+  const clinica = { idEspecialidad: 2, descripcionEsp: 'Clínica médica' };
+  const ana = { matricula: 1, nombre: 'Ana', apellido: 'Pérez', especialidades: [cardiologia, clinica] };
+  await page.route('**/api/auth/get-session', ruta => ruta.fulfill({ json: null }));
+  await page.route('**/api/especialidades?conMedicosActivos=true', ruta => ruta.fulfill({ json: { data: [cardiologia, clinica] } }));
+  await page.route('**/api/doctores?conAgenda=true', ruta => ruta.fulfill({ json: { data: [
+    ana, { matricula: 2, nombre: 'Luis', apellido: 'Silva', especialidades: [clinica] },
+  ] } }));
+  await page.route('**/api/doctores/1', ruta => ruta.fulfill({ json: { data: ana } }));
+  await page.route('**/api/turnos/**', ruta => ruta.fulfill({ json: { data: [] } }));
+  await page.route('**/api/obras-sociales', ruta => ruta.fulfill({ json: { data: [] } }));
+  await page.goto('/doctores');
+  await expect(page.getByText('Luis Silva', { exact: true })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Especialidad' }).click();
+  await page.getByRole('option', { name: 'Cardiología' }).click();
+  await expect(page.getByText('Luis Silva', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Reservar turno' }).click();
+  await expect(page).toHaveURL(/\/doctores\/1\?especialidadId=1$/);
+});

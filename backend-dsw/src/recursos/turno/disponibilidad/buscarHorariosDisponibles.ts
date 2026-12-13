@@ -1,7 +1,7 @@
 import type { EntityManager } from '@mikro-orm/core';
 import { orm } from '../../../shared/db/orm.js';
 import { Agenda } from '../../agenda/agenda.entidad.js';
-import { generarIntervalos, MINUTO, seSuperponen } from '../../agenda/horarios.js';
+import { fechaLocal, generarIntervalos, MINUTO, seSuperponen } from '../../agenda/horarios.js';
 import type { Doctor } from '../../doctor/doctor.entidad.js';
 import { Turno } from '../turno.entidad.js';
 
@@ -10,12 +10,15 @@ export async function buscarHorariosDisponibles(
   fecha: string,
   manager: EntityManager = orm.em,
 ): Promise<Date[]> {
-  const bloques = await manager.find(Agenda, { doctor });
   const ahora = Date.now();
-  const horarios = generarIntervalos(bloques, fecha).filter(horario => +horario.inicio >= ahora);
   const inicioDelDia = new Date(fecha + 'T00:00:00-03:00');
   const minutosPorDia = 1440;
+  if (+inicioDelDia + minutosPorDia * MINUTO <= ahora) return [];
+
   const inicioBusqueda = new Date(+inicioDelDia - minutosPorDia * MINUTO);
+  const bloques = await manager.find(Agenda, { doctor, fecha: { $in: [fecha, fechaLocal(inicioBusqueda)] } });
+  const horarios = generarIntervalos(bloques, fecha).filter(horario => +horario.inicio >= ahora);
+  if (!horarios.length) return [];
   const finBusqueda = new Date(+inicioDelDia + 2 * minutosPorDia * MINUTO);
 
   const turnosOcupados = await manager.find(Turno, {

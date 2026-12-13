@@ -1,3 +1,4 @@
+import { estilosAccionesCatalogo, estilosFilaCatalogo, estilosNombreCatalogo } from './estilosFilaCatalogo';
 import { claveNombreCatalogo } from '../../../Utilidades/nombreCatalogo';
 import { useEffect, useState } from "react";
 import {
@@ -42,7 +43,6 @@ export default function EditarMotivosCancelacion() {
   const [errorBorrar, setErrorBorrar] = useState<string | null>(null);
 
   const cargarMotivosCancelacion = () => {
-    setLoading(true);
     getMotivosCancelacion()
       .then(setMotivos)
       .catch((err) =>
@@ -68,6 +68,7 @@ export default function EditarMotivosCancelacion() {
     try {
       await actualizarMotivoCancelacion(editando.id, { descripcion });
       setEditando(null);
+      setLoading(true);
       cargarMotivosCancelacion();
     } catch (err) {
       setErrorForm(err instanceof Error ? err.message : "No se pudo actualizar.");
@@ -82,6 +83,7 @@ export default function EditarMotivosCancelacion() {
     try {
       await eliminarMotivoCancelacion(borrando.id);
       setBorrando(null);
+      setLoading(true);
       cargarMotivosCancelacion();
     } catch (err) {
       setErrorBorrar(err instanceof Error ? err.message : "No se pudo eliminar.");
@@ -114,10 +116,14 @@ export default function EditarMotivosCancelacion() {
         {visibles.map((motivo) => (
           <ListItem
             key={motivo.id}
-            sx={{ borderBottom: 1, borderColor: 'divider', gap: 1, flexWrap: { xs: 'wrap', sm: 'nowrap' }, alignItems: 'center' }}
+            sx={estilosFilaCatalogo}
           >
-            <ListItemText primary={motivo.descripcion} secondary={`Id ${motivo.id}`} />
-              <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+            <ListItemText
+              primary={motivo.descripcion}
+              secondary={`Id ${motivo.id}`}
+              slotProps={{ primary: { sx: estilosNombreCatalogo, title: motivo.descripcion } }}
+            />
+              <Stack direction="row" spacing={1} sx={estilosAccionesCatalogo}>
                 <Button variant="outlined" size="small" aria-label={`Editar ${motivo.descripcion}`} onClick={() => abrirEdicionMotivoCancelacion(motivo)}>
                   Editar
                 </Button>

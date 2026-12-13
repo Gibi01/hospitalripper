@@ -11,7 +11,7 @@ export default function AdminAgendas() {
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => { getDoctores().then(setDoctores).catch(e => setError(e.message)); }, []);
-  return <Container maxWidth="xl" sx={{ paddingY: 3 }}><EncabezadoPagina><Typography variant="h4" component="h1">Gestionar agendas</Typography><Typography>Seleccioná un profesional y organizá su semana.</Typography></EncabezadoPagina>
+  return <Container maxWidth="xl" sx={{ paddingY: 3 }}><EncabezadoPagina><Typography variant="h4" component="h1">Gestionar agendas</Typography><Typography>Seleccioná un profesional y organizá su disponibilidad por fecha.</Typography></EncabezadoPagina>
     {error && <Alert severity="error">{error}</Alert>}
     <Paper variant="outlined" sx={{ padding: 2, marginY: 2 }}>
     <Autocomplete

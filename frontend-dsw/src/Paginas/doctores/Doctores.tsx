@@ -1,6 +1,6 @@
 import EncabezadoPagina from '../../Componentes/comunes/EncabezadoPagina';
 // busca por nombre/apellido y filtra por especialidad al mismo tiempo
-// si se llega desde Especialidades.tsx con ?especialidadId= ya viene preseleccionado
+// El filtro se conserva en la URL.
 // cada tarjeta lleva al detalle del doctor donde se reserva el turno
 
 import { useEffect, useMemo, useState } from "react";
@@ -99,7 +99,7 @@ export default function Doctores() {
     return especialidades.find((e) => e.idEspecialidad === especialidadId)?.descripcionEsp;
   }, [especialidadId, especialidades]);
 
-  const irAlDetalle = (matricula: number) => navigate(`/doctores/${matricula}`);
+  const irAlDetalle = (matricula: number) => navigate(`/doctores/${matricula}${especialidadId === "" ? "" : `?especialidadId=${especialidadId}`}`);
 
   return (
     <Container maxWidth="lg" sx={{ paddingY: { xs: 2, md: 4 } }}>
@@ -135,7 +135,7 @@ export default function Doctores() {
           select
           fullWidth
           label="Especialidad"
-          value={especialidadId}
+          value={tituloEspecialidad ? especialidadId : ''}
           slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
           onChange={(e) =>
             setEspecialidadId(e.target.value === "" ? "" : Number(e.target.value))

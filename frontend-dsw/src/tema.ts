@@ -2,6 +2,7 @@ import { createTheme } from '@mui/material/styles';
 
 export const colores = {
   grafito: '#202126',
+  grafitoClaro: '#D8D6DB',
   grafitoOscuro: '#16171B',
   infrarrojo: '#D72932',
   granate: '#871E29',
@@ -58,15 +59,19 @@ export const tema = createTheme({
     },
     MuiButton: {
       defaultProps: { disableElevation: true },
+      styleOverrides: { root: { minHeight: 48, borderRadius: 8 } },
+    },
+    MuiButtonBase: {
       styleOverrides: {
         root: {
-          minHeight: 48,
-          borderRadius: 8,
           '& .MuiTouchRipple-root': {
             color: colores.infrarrojo,
           },
           '& .MuiTouchRipple-child:not(.MuiTouchRipple-childLeaving)': {
             opacity: 0.45,
+          },
+          '@media (prefers-reduced-motion: reduce)': {
+            '& .MuiTouchRipple-root': { display: 'none' },
           },
         },
       },
@@ -123,8 +128,8 @@ export const tema = createTheme({
           borderRadius: 7,
           '@media (hover: hover)': { '&:hover': { backgroundColor: theme.palette.primary.light, color: theme.palette.primary.dark } },
           '&.Mui-selected': {
-            backgroundColor: theme.palette.background.paper,
-            color: theme.palette.primary.dark,
+            backgroundColor: theme.palette.primary.main,
+            color: theme.palette.primary.contrastText,
             fontWeight: 750,
           },
           '&.Mui-focusVisible': { outline: `2px solid ${theme.palette.info.main}`, outlineOffset: -3 },
@@ -149,8 +154,8 @@ export const tema = createTheme({
           color: theme.palette.text.secondary,
           '@media (hover: hover)': { '&:hover': { backgroundColor: theme.palette.primary.light } },
           '&.Mui-selected, &.Mui-selected:hover': {
-            backgroundColor: theme.palette.background.paper,
-            color: theme.palette.primary.dark,
+            backgroundColor: theme.palette.primary.main,
+            color: theme.palette.primary.contrastText,
             backgroundImage: `linear-gradient(${colores.infrarrojo}, ${colores.infrarrojo})`,
             backgroundPosition: 'bottom',
             backgroundRepeat: 'no-repeat',

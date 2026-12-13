@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { estado, previsualizar, guardarSemana, completarDuracion } from './agenda.controlador.js';
+import { estado, previsualizar, guardarAgenda, completarDuracion } from './agenda.controlador.js';
 import {
   sanitizeAgendaInput,
   validarAgendaCreacion,
@@ -13,10 +13,10 @@ import { verificarSesion, autorizarRoles } from '../../shared/auth/auth.middlewa
 
 export const agendaRouter = Router();
 
-agendaRouter.get('/semanal/:doctorId', verificarSesion, autorizarRoles('admin', 'doctor'), estado);
-agendaRouter.post('/semanal/:doctorId/previsualizar', verificarSesion, autorizarRoles('admin', 'doctor'), previsualizar);
-agendaRouter.put('/semanal/:doctorId', verificarSesion, autorizarRoles('admin', 'doctor'), guardarSemana);
-agendaRouter.patch('/semanal/:doctorId/duraciones/:turnoId', verificarSesion, autorizarRoles('admin', 'doctor'), completarDuracion);
+agendaRouter.get('/mensual/:doctorId', verificarSesion, autorizarRoles('admin', 'doctor'), estado);
+agendaRouter.post('/mensual/:doctorId/previsualizar', verificarSesion, autorizarRoles('admin', 'doctor'), previsualizar);
+agendaRouter.put('/mensual/:doctorId', verificarSesion, autorizarRoles('admin', 'doctor'), guardarAgenda);
+agendaRouter.patch('/mensual/:doctorId/duraciones/:turnoId', verificarSesion, autorizarRoles('admin', 'doctor'), completarDuracion);
 
 agendaRouter.get('/', findAll);
 agendaRouter.get('/:id', findOne);

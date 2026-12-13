@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { fromNodeHeaders } from 'better-auth/node';
 import type { EntityManager } from '@mikro-orm/core';
 import { auth } from '../../shared/auth/auth.js';
+import { enviarAvisoCuenta } from '../../shared/correo/correo.js';
 import { Doctor } from './doctor.entidad.js';
 import { Agenda } from '../agenda/agenda.entidad.js';
 import { Especialidad } from '../especialidad/especialidad.entidad.js';
@@ -82,7 +83,7 @@ async function listarDoctores(req: Request, res: Response) {
   const filtro: Record<string, unknown> = {};
   if (req.usuario?.rol !== 'admin' || req.query.conAgenda === 'true') {
     filtro.activo = true;
-    const agendas = await em.find(Agenda, {}, { fields: ['doctor'] });
+    const agendas = await em.find(Agenda, { fecha: { $ne: null } }, { fields: ['doctor'] });
     filtro.matricula = { $in: [...new Set(agendas.map(agenda => agenda.doctor.matricula))] };
   }
   const doctores = await em.find(Doctor, filtro, { populate: ['usuario', 'especialidades'] });
@@ -101,7 +102,7 @@ async function obtenerDoctorPorMatricula(req: Request, res: Response) {
 // GET /api/doctores/mios, el doctor logueado consulta su propio registro (matricula, etc)
 async function obtenerMisDatosDoctor(req: Request, res: Response) {
   const doctor = await resolverDoctorDelUsuario(req.usuario!.id);
-  const tieneAgenda = await em.count(Agenda, { doctor }) > 0;
+  const tieneAgenda = await em.count(Agenda, { doctor, fecha: { $ne: null } }) > 0;
   res.status(200).json({ message: 'tu registro de doctor', data: { ...serializarDoctor(doctor), tieneAgenda } });
 }
 
@@ -189,6 +190,7 @@ async function registrarDoctor(req: Request, res: Response) {
     await auth.api.removeUser({ headers: fromNodeHeaders(req.headers), body: { userId: cuenta.user.id } });
     throw error;
   }
+  void enviarAvisoCuenta(usuario.email);
   res.status(201).json({ message: 'doctor creado', data: serializarDoctor(doctor) });
 }
 

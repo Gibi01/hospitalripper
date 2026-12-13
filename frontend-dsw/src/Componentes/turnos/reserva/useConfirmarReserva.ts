@@ -9,6 +9,7 @@ import { reservarTurno } from "../../../Servicios/turnos/turnosService";
 type SeleccionReserva = Omit<ReservaPendiente, "obraSocialId"> & {
   obraSocialId: Exclude<ReservaPendiente["obraSocialId"], "">;
   especialidadId: number;
+  primeraConsulta: boolean;
 };
 
 export function useConfirmarReserva() {
@@ -21,7 +22,7 @@ export function useConfirmarReserva() {
   }
 
   async function confirmarReserva(
-    { especialidadId, ...reserva }: SeleccionReserva,
+    { especialidadId, primeraConsulta, ...reserva }: SeleccionReserva,
     actualizarDisponibilidad: () => Promise<void>,
   ) {
     if (reservando || confirmado) {
@@ -37,7 +38,7 @@ export function useConfirmarReserva() {
         ? null
         : reserva.obraSocialId;
 
-      await reservarTurno(reserva.doctorId, reserva.horario, obraSocialId, especialidadId);
+      await reservarTurno(reserva.doctorId, reserva.horario, obraSocialId, especialidadId, primeraConsulta);
       borrarReservaPendiente();
       setConfirmado(true);
     } catch (error) {

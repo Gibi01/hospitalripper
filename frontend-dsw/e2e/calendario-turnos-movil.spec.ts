@@ -12,15 +12,21 @@ for (const width of [320, 390]) for (const medico of [false, true]) {
       especialidad: 'Traumatología y ortopedia', paciente: { id: 2, nombre: 'María Alejandra', apellido: 'Fernández Rodríguez', dni: '12345678' }, estado: 'pendiente', obraSocial: null, fechaHoraEmision: '2026-11-01T10:00:00-03:00' };
     const turnos = [
       { ...base, id: 1, fechaHoraTurno: '2026-11-04T10:00:00-03:00', duracionTurnoMinutos: 20 },
-      { ...base, id: 2, estado: medico ? 'pendiente' : 'cancelado', fechaHoraTurno: '2026-11-06T15:00:00-03:00', duracionTurnoMinutos: 30 },
+      { ...base, id: 2, estado: 'cancelado', fechaHoraTurno: '2026-11-06T15:00:00-03:00', duracionTurnoMinutos: 30 },
       { ...base, id: 3, fechaHoraTurno: '2026-11-03T23:50:00-03:00', duracionTurnoMinutos: 20 },
     ];
     const consultas: URLSearchParams[] = [];
     await page.route(`**/api/turnos/${medico ? 'atiendo' : 'mios'}?**`, r => { consultas.push(new URL(r.request().url()).searchParams); return r.fulfill({ json: { data: turnos } }); });
     await page.route('**/api/turnos/1', r => r.fulfill({ json: { data: turnos[0] } }));
     await page.goto(medico ? '/mis-turnos/atender' : '/mis-turnos');
+    await expect(page.getByRole('combobox', { name: 'Estado' })).toHaveText('Todos');
     const movil = page.getByLabel('Calendario móvil de turnos', { exact: true });
     await expect(movil.getByRole('button', { name: 'Semana', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(movil.getByRole('button', { name: 'Semana', exact: true })).toHaveCSS('background-color', 'rgb(32, 33, 38)');
+    await expect(movil.getByRole('button', { name: 'Mes', exact: true })).not.toHaveCSS('background-color', 'rgb(32, 33, 38)');
+    await expect(movil.getByRole('button', { name: 'Semana', exact: true })).toHaveCSS('background-image', /rgb\(215, 41, 50\)/);
+    await expect(movil.getByRole('button', { name: 'Mes', exact: true })).toHaveCSS('background-image', 'none');
+    await expect(movil.getByRole('heading', { name: /^Hoy · miércoles/ })).toHaveCSS('background-color', 'rgb(32, 33, 38)');
     for (const vista of ['Día', 'Semana', 'Mes']) {
       await expect(movil.getByRole('button', { name: vista, exact: true })).toHaveCSS('border-left-width', '1px');
     }
@@ -38,18 +44,18 @@ for (const width of [320, 390]) for (const medico of [false, true]) {
     await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
     await movil.getByRole('button', { name: 'Mes', exact: true }).click();
     await expect(movil.getByRole('button', { name: /^miércoles, 4 de noviembre, 2 turnos/ })).toBeVisible();
-    const viernes = movil.getByRole('button', { name: /^viernes, 6 de noviembre, 1 turno, (Pendiente|Cancelado)$/ });
-    await expect(viernes.locator('span[aria-hidden="true"]')).toHaveCSS(
-      'background-color', medico ? 'rgb(0, 94, 162)' : 'rgb(135, 30, 41)',
-    );
+    const viernes = movil.getByRole('button', { name: /^viernes, 6 de noviembre, 1 turno, Cancelado$/ });
+    await expect(viernes.locator('span[aria-hidden="true"]')).toHaveCSS('background-color', 'rgb(135, 30, 41)');
     await viernes.click();
+    const hoy = movil.getByRole('button', { name: /^miércoles, 4 de noviembre, 2 turnos/ });
+    await expect(hoy).toHaveAttribute('aria-current', 'date');
+    await expect(hoy).toHaveCSS('background-color', 'rgb(32, 33, 38)');
+    await expect(hoy.locator('span').first()).toHaveCSS('border-bottom-width', '0px');
     const turnoViernes = movil.getByRole('button').filter({ hasText: '15:00–15:30' });
     await expect(turnoViernes).toBeVisible();
-    if (!medico) {
-      const etiqueta = turnoViernes.getByText('Cancelado', { exact: true }).locator('..');
-      await expect(etiqueta).toHaveCSS('background-color', 'rgb(251, 233, 235)');
-      await expect(etiqueta).toHaveCSS('color', 'rgb(135, 30, 41)');
-    }
+    const etiqueta = turnoViernes.getByText('Cancelado', { exact: true }).locator('..');
+    await expect(etiqueta).toHaveCSS('background-color', 'rgb(251, 233, 235)');
+    await expect(etiqueta).toHaveCSS('color', 'rgb(135, 30, 41)');
     await expect(tarjeta).toHaveCount(0);
     await page.screenshot({ path: info.outputPath('mes.png'), fullPage: true, animations: 'disabled' });
     await movil.getByRole('button', { name: 'Período siguiente' }).click();
@@ -61,5 +67,13 @@ for (const width of [320, 390]) for (const medico of [false, true]) {
     await expect(page.locator('.fc')).toBeVisible();
     await expect(page.getByLabel('Calendario móvil de turnos', { exact: true })).toHaveCount(0);
     await expect(page.locator('.fc-event-draggable')).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Presentación de turnos' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Calendario', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Mes', exact: true }).click();
+    await expect(page.locator('.fc-daygrid-day.fc-day-today')).toHaveCSS('background-color', 'rgb(32, 33, 38)');
+    await expect(page.locator('.fc-day-today .fc-daygrid-day-number')).toHaveCSS('border-bottom-width', '0px');
+    await page.getByRole('button', { name: 'Semana', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Semana', exact: true })).toHaveCSS('background-color', 'rgb(32, 33, 38)');
+    await expect(page.locator('.fc-day-today .fc-col-header-cell-cushion')).toHaveCSS('background-color', 'rgb(32, 33, 38)');
   });
 }

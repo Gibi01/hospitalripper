@@ -1,1 +1,25 @@
 @import "tailwindcss";
+
+/* Los enlaces y controles nativos no tienen el ripple de ButtonBase. */
+:where(a[href], button:enabled, [role="button"], div[role="combobox"], .fc-event[tabindex="0"]):not(:where(.MuiButtonBase-root, .Mui-disabled, [aria-disabled="true"], :disabled)) {
+  position: relative;
+
+  &:active::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(ellipse, var(--color-infrarrojo) 50%, transparent 56%) center / 180% 180% no-repeat;
+    opacity: 0.18;
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: pulso-infrarrojo 230ms ease-out;
+    }
+  }
+}
+
+@keyframes pulso-infrarrojo {
+  from { background-size: 35% 35%; opacity: 0.36; }
+  to { background-size: 180% 180%; opacity: 0.18; }
+}

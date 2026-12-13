@@ -1,3 +1,4 @@
+import { estilosAccionesCatalogo, estilosFilaCatalogo, estilosNombreCatalogo } from './estilosFilaCatalogo';
 import { claveNombreCatalogo } from '../../../Utilidades/nombreCatalogo';
 import { useEffect, useState } from "react";
 import {
@@ -42,7 +43,6 @@ export default function EditarObrasSociales() {
   const [errorBorrar, setErrorBorrar] = useState<string | null>(null);
 
   const cargarObrasSociales = () => {
-    setLoading(true);
     getObrasSociales()
       .then(setObrasSociales)
       .catch((err) =>
@@ -68,6 +68,7 @@ export default function EditarObrasSociales() {
     try {
       await actualizarObraSocial(editando.id, { nombre });
       setEditando(null);
+      setLoading(true);
       cargarObrasSociales();
     } catch (err) {
       setErrorForm(err instanceof Error ? err.message : "No se pudo actualizar.");
@@ -82,6 +83,7 @@ export default function EditarObrasSociales() {
     try {
       await eliminarObraSocial(borrando.id);
       setBorrando(null);
+      setLoading(true);
       cargarObrasSociales();
     } catch (err) {
       setErrorBorrar(err instanceof Error ? err.message : "No se pudo eliminar.");
@@ -114,10 +116,14 @@ export default function EditarObrasSociales() {
         {visibles.map((os) => (
           <ListItem
             key={os.id}
-            sx={{ borderBottom: 1, borderColor: 'divider', gap: 1, flexWrap: { xs: 'wrap', sm: 'nowrap' }, alignItems: 'center' }}
+            sx={estilosFilaCatalogo}
           >
-            <ListItemText primary={os.nombre} secondary={`Id ${os.id}`} />
-              <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+            <ListItemText
+              primary={os.nombre}
+              secondary={`Id ${os.id}`}
+              slotProps={{ primary: { sx: estilosNombreCatalogo, title: os.nombre } }}
+            />
+              <Stack direction="row" spacing={1} sx={estilosAccionesCatalogo}>
                 <Button variant="outlined" size="small" aria-label={`Editar ${os.nombre}`} onClick={() => abrirEdicionObraSocial(os)}>
                   Editar
                 </Button>

@@ -1,5 +1,5 @@
 import { api, type ApiResponse } from "../http/api";
-import type { SlotEspecialidad, Turno, TurnoParaDoctor } from "../../Tipos/dominio";
+import type { Turno, TurnoParaDoctor } from "../../Tipos/dominio";
 
 export async function cancelarTurno(
   id: number,
@@ -24,28 +24,19 @@ export async function getDisponibilidadDoctor(doctorId: number, fecha: string): 
   return respuesta.data;
 }
 
-// horarios libres de cualquier doctor de una especialidad, primero se elige el horario y despues el doctor (puede haber mas de uno en el mismo horario)
-export async function getDisponibilidadEspecialidad(
-  especialidadId: number,
-  fecha: string
-): Promise<SlotEspecialidad[]> {
-  const respuesta = await api.get<ApiResponse<SlotEspecialidad[]>>(
-    `/turnos/disponibilidad-especialidad?especialidadId=${especialidadId}&fecha=${fecha}`
-  );
-  return respuesta.data;
-}
-
 export async function reservarTurno(
   doctorId: number,
   fechaHoraTurno: string,
   obraSocialId: number | null,
-  especialidadId: number
+  especialidadId: number,
+  primeraConsulta: boolean,
 ): Promise<Turno> {
   const respuesta = await api.post<ApiResponse<Turno>>("/turnos", {
     doctorId,
     fechaHoraTurno,
     obraSocialId,
     especialidadId,
+    primeraConsulta,
   });
   return respuesta.data;
 }
@@ -59,18 +50,6 @@ export async function getDisponibilidadMesDoctor(
 ): Promise<string[]> {
   const respuesta = await api.get<ApiResponse<string[]>>(
     `/turnos/disponibilidad-mes?doctorId=${doctorId}&anio=${anio}&mes=${mes}`
-  );
-  return respuesta.data;
-}
-
-// idem pero para cualquier doctor de una especialidad
-export async function getDisponibilidadMesEspecialidad(
-  especialidadId: number,
-  anio: number,
-  mes: number
-): Promise<string[]> {
-  const respuesta = await api.get<ApiResponse<string[]>>(
-    `/turnos/disponibilidad-mes-especialidad?especialidadId=${especialidadId}&anio=${anio}&mes=${mes}`
   );
   return respuesta.data;
 }

@@ -46,7 +46,7 @@ test('el médico guarda todos los cambios de perfil con un solo botón', async (
   await page.route('**/api/doctores?conAgenda=true', route => route.fulfill({ json: {
     data: [{ matricula: 700001, nombre: perfil.nombre, apellido: perfil.apellido, descripcion }],
   } }));
-  await page.getByRole('link', { name: 'Doctores', exact: true }).click();
+  await page.getByRole('banner').getByRole('link', { name: 'Doctores', exact: true }).click();
   await expect(page.getByRole('combobox', { name: 'Especialidad' })).toHaveText('Todas las especialidades');
   await expect(page.getByText(nuevaDescripcion)).toBeVisible();
 });

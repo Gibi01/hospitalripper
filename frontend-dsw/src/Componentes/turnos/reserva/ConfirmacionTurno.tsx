@@ -1,6 +1,6 @@
 import { useEffect, useId } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, FormControlLabel, FormLabel, MenuItem, Radio, RadioGroup, Stack, TextField, Typography } from '@mui/material';
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
 import EventOutlinedIcon from '@mui/icons-material/EventOutlined';
@@ -78,11 +78,13 @@ interface Props {
   confirmado: boolean;
   error: string | null;
   onObraSocial: (valor: Props['obraSocialId']) => void;
+  primeraConsulta: boolean | null;
+  onPrimeraConsulta: (valor: boolean) => void;
   onConfirmar: () => void;
   onCancelar: () => void;
 }
 
-export default function ConfirmacionTurno({ doctor, horario, especialidadId, onEspecialidad, obrasSociales, obraSocialId, cargandoObrasSociales, reservando, confirmado, error, onObraSocial, onConfirmar, onCancelar }: Props) {
+export default function ConfirmacionTurno({ doctor, horario, especialidadId, onEspecialidad, obrasSociales, obraSocialId, cargandoObrasSociales, reservando, confirmado, error, onObraSocial, primeraConsulta, onPrimeraConsulta, onConfirmar, onCancelar }: Props) {
   const navigate = useNavigate();
   const tituloId = useId();
   const bloqueado = reservando || confirmado;
@@ -151,6 +153,16 @@ export default function ConfirmacionTurno({ doctor, horario, especialidadId, onE
             <MenuItem value="sin-obra-social">Sin obra social</MenuItem>
             {obrasSociales.map(os => <MenuItem key={os.id} value={os.id}>{os.nombre}</MenuItem>)}
           </TextField>)}
+        {!confirmado && (
+          <FormControl component="fieldset" disabled={reservando} required sx={{ display: 'flex', marginTop: 2 }}>
+            <FormLabel component="legend">¿Es tu primera consulta con este profesional?</FormLabel>
+            <RadioGroup row name="primera-consulta" value={primeraConsulta === null ? '' : String(primeraConsulta)}
+              onChange={(_, valor) => onPrimeraConsulta(valor === 'true')}>
+              <FormControlLabel value="true" control={<Radio />} label="Sí" />
+              <FormControlLabel value="false" control={<Radio />} label="No" />
+            </RadioGroup>
+          </FormControl>
+        )}
         {confirmado && <>
           <Button fullWidth variant="contained" size="large" onClick={() => navigate('/mis-turnos')}>Ver mis turnos</Button>
           <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center", marginTop: 2 }}>Te llevaremos a Mis turnos en un momento…</Typography>
@@ -163,7 +175,7 @@ export default function ConfirmacionTurno({ doctor, horario, especialidadId, onE
         <Button disabled={reservando} onClick={onCancelar}>Cancelar</Button>
         <Button
           variant="contained"
-          disabled={reservando || cargandoObrasSociales || especialidadId === '' || obraSocialId === ''}
+          disabled={reservando || cargandoObrasSociales || especialidadId === '' || obraSocialId === '' || primeraConsulta === null}
           onClick={onConfirmar}
           startIcon={reservando ? <CircularProgress size={18} color="inherit" /> : undefined}
         >

@@ -19,7 +19,15 @@ export default function AdminModificarDatos() {
 
   return (
     <Container maxWidth="xl" sx={{ paddingY: { xs: 2, sm: 3 } }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', flexWrap: 'wrap' }}>
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'start',
+            flexWrap: 'wrap',
+            marginBottom: { xs: 2, sm: 0 },
+          }}
+        >
           <EncabezadoPagina>
             <Typography variant="h4" component="h1" gutterBottom>
               Modificar datos

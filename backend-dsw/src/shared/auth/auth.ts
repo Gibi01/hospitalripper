@@ -1,5 +1,5 @@
 import { betterAuth } from 'better-auth';
-import { APIError, createAuthMiddleware, getAuthoritativeSessionFromCtx } from 'better-auth/api';
+import { APIError, createAuthEndpoint, createAuthMiddleware, getAuthoritativeSessionFromCtx } from 'better-auth/api';
 import { admin } from 'better-auth/plugins';
 import { adminAc, userAc } from 'better-auth/plugins/admin/access';
 import { createPool } from 'mysql2/promise';
@@ -8,6 +8,7 @@ import { orm } from '../db/orm.js';
 import { Usuario } from '../../recursos/usuarios/usuario.entidad.js';
 import { Doctor } from '../../recursos/doctor/doctor.entidad.js';
 import { Turno } from '../../recursos/turno/turno.entidad.js';
+import { enviarAvisoCuenta, obtenerTransporteCorreo } from '../correo/correo.js';
 
 export const authPool = createPool({
   host: config.db.host, port: config.db.port, database: config.db.name,
@@ -23,13 +24,32 @@ async function validarEliminacion(authUserId: string): Promise<void> {
   }
 }
 
+const enviarCorreo = obtenerTransporteCorreo();
+
 export const auth = betterAuth({
   secret: config.auth.secret,
   baseURL: config.auth.origin,
   basePath: '/api/auth',
   trustedOrigins: [config.auth.origin],
   database: authPool,
-  emailAndPassword: { enabled: true, autoSignIn: true, minPasswordLength: 8 },
+  emailAndPassword: {
+    enabled: true,
+    autoSignIn: true,
+    minPasswordLength: 8,
+    maxPasswordLength: Number.POSITIVE_INFINITY,
+    resetPasswordTokenExpiresIn: 30 * 60,
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: enviarCorreo ? async ({ user, token }) => {
+      // El fragmento queda en el navegador y evita que el token aparezca en los registros HTTP.
+      const enlace = new URL('/recuperar-password', config.auth.origin);
+      enlace.hash = new URLSearchParams({ token }).toString();
+      void enviarCorreo({
+        destinatario: user.email,
+        asunto: 'Restablecé tu contraseña de Hospital Ripper',
+        texto: `Abrí este enlace para elegir una contraseña nueva:\n${enlace.href}\n\nEl enlace vence en 30 minutos. Si no solicitaste este cambio, ignorá este mensaje.`,
+      }).catch(() => console.error('No se pudo enviar el correo de recuperación'));
+    } : undefined,
+  },
   user: {
     modelName: 'auth_user',
     changeEmail: { enabled: true, updateEmailWithoutVerification: true },
@@ -44,11 +64,33 @@ export const auth = betterAuth({
   },
   account: { modelName: 'auth_account' },
   verification: { modelName: 'auth_verification' },
-  plugins: [admin({
-    defaultRole: 'paciente', adminRoles: ['admin'],
-    roles: { admin: adminAc, paciente: userAc, doctor: userAc },
-  })],
+  plugins: [
+    admin({
+      defaultRole: 'paciente', adminRoles: ['admin'],
+      roles: { admin: adminAc, paciente: userAc, doctor: userAc },
+    }),
+    {
+      id: 'recuperacion',
+      endpoints: {
+        verificarEnlaceRecuperacion: createAuthEndpoint('/verificar-enlace-recuperacion', { method: 'POST' }, async ctx => {
+          const token: unknown = ctx.body?.token;
+          if (typeof token !== 'string' || !token || token.length > 128) {
+            return ctx.json({ valido: false });
+          }
+
+          const enlace = await ctx.context.internalAdapter.findVerificationValue(`reset-password:${token}`);
+          return ctx.json({ valido: Boolean(enlace && enlace.expiresAt.getTime() > Date.now()) });
+        }),
+      },
+    },
+  ],
   hooks: {
+    after: createAuthMiddleware(async (ctx) => {
+      const sesion = ctx.context.newSession;
+      if (ctx.path === '/sign-up/email' && sesion) {
+        void enviarAvisoCuenta(sesion.user.email);
+      }
+    }),
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path !== '/admin/remove-user') return;
       const sesion = await getAuthoritativeSessionFromCtx(ctx);

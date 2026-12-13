@@ -1,11 +1,26 @@
 import {
-  Alert, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
+  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
   MenuItem, Stack, TextField, Typography,
 } from '@mui/material';
 import { nombreProfesional, estadosTurno, type MotivoCancelacion, type TurnoParaDoctor } from '../../../Tipos/dominio';
 import { estiloEtiquetaEstadoTurno } from './coloresEstadoTurno';
 
 const estilos = {
+  datos: {
+    margin: 0,
+    '& > div': {
+      display: 'grid',
+      gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: '10rem minmax(0, 1fr)' },
+      columnGap: 2,
+      rowGap: 0.25,
+      paddingY: 1,
+      borderBottom: 1,
+      borderColor: 'divider',
+    },
+    '& > div:last-child': { borderBottom: 0 },
+    '& dt': { color: 'text.secondary' },
+    '& dd': { margin: 0, fontWeight: 600, overflowWrap: 'anywhere' },
+  },
   cancelarTurno: {
     '&:not(.Mui-disabled)': {
       borderColor: 'error.main',
@@ -36,7 +51,13 @@ interface Props {
 
 const formatoFechaTurno = new Intl.DateTimeFormat('es-AR', {
   dateStyle: 'full',
-  timeStyle: 'short',
+  timeZone: 'America/Argentina/Buenos_Aires',
+});
+
+const formatoHoraTurno = new Intl.DateTimeFormat('es-AR', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
   timeZone: 'America/Argentina/Buenos_Aires',
 });
 
@@ -49,48 +70,110 @@ export default function DialogoDetalleTurno({
   const fechaTurno = turno ? new Date(turno.fechaHoraTurno) : null;
   const inicio = fechaTurno?.getTime() ?? 0;
   const puedeMarcarAsistencia = ahora >= inicio && ahora <= inicio + VENTANA_ASISTENCIA_MS;
+  const puedeCancelar = turno?.estado === 'pendiente' && (medico || ahora < inicio);
   const esCancelacion = accion === 'cancelar';
   const esOtroMotivo = motivoId === OTRO_MOTIVO;
   const motivoValido = esOtroMotivo ? motivo.trim().length > 0 : motivos.some(opcion => String(opcion.id) === motivoId);
   const motivoGuardado = turno?.motivoCancelacion || turno?.motivoCancelacionPreestablecido?.descripcion;
 
   return (
-    <Dialog open={!!turno} onClose={cerrar} fullWidth maxWidth="sm">
-      <DialogTitle>{accion ? 'Confirmar acción' : 'Detalle del turno'}</DialogTitle>
+    <Dialog open={!!turno} onClose={cerrar} fullWidth maxWidth="sm" slotProps={{
+      paper: { sx: { borderRadius: 2, margin: { xs: 1.5, sm: 4 }, width: { xs: 'calc(100% - 24px)', sm: 'calc(100% - 64px)' } } },
+    }}>
+      <DialogTitle sx={{
+        backgroundColor: 'primary.main',
+        color: 'primary.contrastText',
+        borderTop: 5,
+        borderColor: 'secondary.main',
+        paddingY: { xs: 2, sm: 2.5 },
+        fontSize: { xs: '1.75rem', sm: '2rem' },
+        fontWeight: 750,
+        lineHeight: 1.15,
+        letterSpacing: '-0.02em',
+      }}>
+        {accion ? 'Confirmar acción' : 'Detalle del turno'}
+      </DialogTitle>
       <DialogContent>
-        <Stack spacing={2} sx={{ paddingTop: 1 }}>
+        <Stack spacing={2} sx={{ paddingTop: 2.5 }}>
           {error && <Alert severity="error">{error}</Alert>}
           {turno && fechaTurno && (
             <>
-              <Typography variant="h6">
-                {medico
-                  ? `${turno.paciente?.nombre ?? ''} ${turno.paciente?.apellido ?? ''}`
-                  : nombreProfesional(turno.doctor)}
-              </Typography>
-              <Typography>{formatoFechaTurno.format(fechaTurno)}</Typography>
-              <Typography>
-                {turno.duracionTurnoMinutos
-                  ? `Duración: ${turno.duracionTurnoMinutos} minutos`
-                  : 'Duración histórica pendiente de verificar'}
-              </Typography>
-              <Typography>{turno.especialidad ?? 'Especialidad sin registro'}</Typography>
-              <Typography>Obra social: {turno.obraSocial?.nombre ?? 'Sin obra social'}</Typography>
-              {medico && <Typography>DNI: {turno.paciente?.dni ?? 'No informado'}</Typography>}
-              <Chip
-                label={estadosTurno[turno.estado]}
-                sx={{
-                  alignSelf: 'start',
-                  ...estiloEtiquetaEstadoTurno(turno.estado),
-                  height: 40,
-                  paddingX: 0.5,
-                  fontSize: '1rem',
-                  fontWeight: 700,
-                }}
-              />
-              {motivoGuardado && <Alert severity="info">{motivoGuardado}</Alert>}
+              <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                  <Typography variant="h6" component="p">
+                    {medico
+                      ? `${turno.paciente?.nombre ?? ''} ${turno.paciente?.apellido ?? ''}`
+                      : nombreProfesional(turno.doctor)}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {turno.especialidad ?? 'Especialidad sin registro'}
+                  </Typography>
+                </Box>
+                <Chip
+                  label={estadosTurno[turno.estado]}
+                  size="small"
+                  sx={{ ...estiloEtiquetaEstadoTurno(turno.estado), fontWeight: 700 }}
+                />
+              </Stack>
 
+              <Box sx={{
+                padding: { xs: 2, sm: 2.5 },
+                borderRadius: 1.5,
+                borderLeft: 4,
+                borderColor: 'error.main',
+                bgcolor: 'error.light',
+                color: 'error.main',
+              }}>
+                <Typography sx={{
+                  fontSize: { xs: '1rem', sm: '1.1875rem' },
+                  fontWeight: 700,
+                  '&::first-letter': { textTransform: 'uppercase' },
+                }}>
+                  {formatoFechaTurno.format(fechaTurno)}
+                </Typography>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 2, rowGap: 0.5 }}>
+                  <Typography component="time" dateTime={turno.fechaHoraTurno} sx={{
+                    fontSize: { xs: '2.75rem', sm: '3.25rem' },
+                    fontWeight: 750,
+                    fontVariantNumeric: 'tabular-nums',
+                    letterSpacing: '-0.04em',
+                    lineHeight: 1.1,
+                  }}>
+                    {formatoHoraTurno.format(fechaTurno)}
+                  </Typography>
+                  <Typography variant="body2" sx={{ marginLeft: 'auto', textAlign: 'right' }}>
+                    <strong>Duración:</strong>{' '}
+                    {turno.duracionTurnoMinutos
+                      ? `${turno.duracionTurnoMinutos} minutos`
+                      : 'Pendiente de verificar'}
+                  </Typography>
+                </Box>
+              </Box>
+
+              <Box component="dl" sx={estilos.datos}>
+                {medico && (
+                  <div>
+                    <Typography component="dt" variant="body2">Primera consulta con el profesional</Typography>
+                    <Typography component="dd" variant="body2">
+                      {turno.primeraConsulta == null ? 'Sin registro' : turno.primeraConsulta ? 'Sí' : 'No'}
+                    </Typography>
+                  </div>
+                )}
+                <div>
+                  <Typography component="dt" variant="body2">Obra social</Typography>
+                  <Typography component="dd" variant="body2">{turno.obraSocial?.nombre ?? 'Sin obra social'}</Typography>
+                </div>
+                {medico && (
+                  <div>
+                    <Typography component="dt" variant="body2">DNI</Typography>
+                    <Typography component="dd" variant="body2">{turno.paciente?.dni ?? 'No informado'}</Typography>
+                  </div>
+                )}
+              </Box>
+              {motivoGuardado && <Alert severity="info">{motivoGuardado}</Alert>}
               {esCancelacion && (
                 <>
+                  {medico && <Typography>El paciente recibirá un aviso por correo.</Typography>}
                   <TextField
                     select
                     label="Motivo de cancelación"
@@ -127,10 +210,8 @@ export default function DialogoDetalleTurno({
           )}
         </Stack>
       </DialogContent>
-      <DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}>
-        <Button disabled={ocupado} onClick={accion ? volverAlDetalle : cerrar}>
-          {accion ? 'Volver' : 'Cerrar'}
-        </Button>
+      <DialogActions disableSpacing sx={{ flexWrap: 'wrap', gap: 1, borderTop: 1, borderColor: 'divider', paddingX: 3, paddingY: 2 }}>
+        {accion && <Button disabled={ocupado} onClick={volverAlDetalle}>Volver</Button>}
         {accion && (
           <Button
             disabled={ocupado || (esCancelacion && !motivoValido)}
@@ -149,15 +230,20 @@ export default function DialogoDetalleTurno({
             Marcar asistencia
           </Button>
         )}
-        {!accion && turno?.estado === 'pendiente' && !medico && (
+        {!accion && turno?.estado === 'pendiente' && (
           <Button
             color="error"
             variant="outlined"
             sx={estilos.cancelarTurno}
-            disabled={ocupado || ahora >= inicio}
+            disabled={ocupado || !puedeCancelar}
             onClick={() => prepararAccion('cancelar')}
           >
             Cancelar turno
+          </Button>
+        )}
+        {!accion && (
+          <Button variant="contained" disabled={ocupado} onClick={cerrar} sx={{ marginLeft: 'auto' }}>
+            Cerrar
           </Button>
         )}
       </DialogActions>

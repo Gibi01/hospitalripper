@@ -12,7 +12,7 @@ test('los 50 iconos coinciden con el backend y sus SVG están disponibles', asyn
   }
 });
 
-test('el admin crea y edita un icono que se refleja en la tarjeta pública', async ({ page }, testInfo) => {
+test('el admin crea y edita un icono que se conserva en el catálogo', async ({ page }, testInfo) => {
   const user = { id: 'admin-iconos', name: 'Admin', email: 'iconos@example.com', role: 'admin' };
   await page.route('**/api/auth/get-session', route => route.fulfill({ json: { user,
     session: { id: 'sesion-iconos', userId: user.id, expiresAt: new Date(Date.now() + 86400000).toISOString() } } }));
@@ -45,16 +45,14 @@ test('el admin crea y edita un icono que se refleja en la tarjeta pública', asy
   await page.screenshot({ path: testInfo.outputPath('admin-selector-icono.png'), fullPage: true });
   await page.getByRole('button', { name: 'Crear especialidad', exact: true }).click();
   await expect(page.getByText('Se creó «Cardiología».')).toBeVisible();
-  await page.goto('/especialidades');
-  await expect(page.getByRole('button', { name: 'Cardiología' }).locator('[data-icono="corazon"]')).toBeVisible();
   await page.goto('/admin/modificar');
   await page.getByRole('button', { name: 'Editar Cardiología' }).click();
   await expect(page.getByRole('radio', { name: 'Cardiología', exact: true })).toBeChecked();
   await page.getByRole('radio', { name: 'Oftalmología', exact: true }).check();
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.goto('/especialidades');
-  await expect(page.getByRole('button', { name: 'Cardiología' }).locator('[data-icono="ojo"]')).toBeVisible();
+  await page.getByRole('button', { name: 'Editar Cardiología' }).click();
+  await expect(page.getByRole('radio', { name: 'Oftalmología', exact: true })).toBeChecked();
 });
 
 for (const width of [320, 390, 1280]) {
@@ -66,13 +64,13 @@ for (const width of [320, 390, 1280]) {
       { idEspecialidad: 2, descripcionEsp: 'Clínica médica' },
     ] } }));
     await page.route('**/api/turnos/**', route => route.fulfill({ json: { data: [] } }));
+    await page.route('**/api/doctores?**', route => route.fulfill({ json: { data: [] } }));
     const errores: string[] = [];
     page.on('pageerror', e => errores.push(e.message));
-    for (const [ruta, nombre] of [['/', 'inicio'], ['/especialidades', 'especialidades'], ['/especialidades/1/turnos', 'reserva']]) {
+    for (const [ruta, nombre] of [['/', 'inicio'], ['/doctores', 'doctores'], ['/sobre-nosotros', 'sobre-nosotros']]) {
       await page.goto(ruta);
       if (nombre !== 'inicio') await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await expect(page.getByRole('banner')).toBeVisible();
-      if (nombre === 'reserva') await expect(page.getByRole('alert')).toContainText('No hay turnos');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.screenshot({ path: testInfo.outputPath(`${nombre}-${width}.png`), fullPage: true });
     }

@@ -21,8 +21,7 @@ app.use('/api/contacto', contactoRouter);
 app.use(manejadorErrores);
 
 const mensaje = {
-  nombre: 'Ana', apellido: 'Pérez', dni: '12345678',
-  telefono: '+54 351 1234567', email: 'ana@example.com', mensaje: 'Consulta de prueba.',
+  nombre: 'áña María', email: 'ana@example.com', mensaje: 'Consulta de prueba.',
 };
 
 beforeEach(() => {
@@ -32,16 +31,23 @@ beforeEach(() => {
 
 it('envía el formulario al buzón configurado y permite responder al correo de quien escribió', async () => {
   mocks.enviar.mockResolvedValue('correo-prueba');
-  await request(app).post('/api/contacto').send({ ...mensaje, destinatario: 'otro@example.com' }).expect(204);
+  await request(app).post('/api/contacto').send({
+    ...mensaje, destinatario: 'otro@example.com', apellido: 'Pérez', dni: '12345678', telefono: '543511234567',
+  }).expect(204);
   expect(mocks.enviar).toHaveBeenCalledWith(expect.objectContaining({
     destinatario: 'hospital@example.com',
     responderA: 'ana@example.com',
-    texto: expect.stringContaining('Consulta de prueba.'),
+    texto: 'Nombre: Áña María\nCorreo: ana@example.com\n\nConsulta de prueba.',
   }));
 });
 
-it('rechaza un formulario incompleto antes de llamar al proveedor', async () => {
-  await request(app).post('/api/contacto').send({ ...mensaje, dni: 'incorrecto' }).expect(400);
+it.each([
+  { nombre: 'Ana7' },
+  { email: 'incorrecto' },
+  { mensaje: '' },
+  { mensaje: 'a'.repeat(500) + ' ' },
+])('rechaza los datos inválidos antes de llamar al proveedor (%o)', async datosInvalidos => {
+  await request(app).post('/api/contacto').send({ ...mensaje, ...datosInvalidos }).expect(400);
   expect(mocks.enviar).not.toHaveBeenCalled();
 });
 

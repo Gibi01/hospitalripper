@@ -14,7 +14,7 @@ import Tooltip from '@mui/material/Tooltip';
 import MenuItem from '@mui/material/MenuItem';
 import AddIcon from '@mui/icons-material/Add';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
-import { useAuth } from '../../Contextos/AuthContext';
+import { useAuth } from '../../Contextos/useAuth';
 import type { UsuarioSesion } from '../../Tipos/dominio';
 import { estiloIconoMarca } from '../../tema';
 
@@ -94,8 +94,8 @@ function esSubmenu(pagina: PaginaNav): pagina is PaginaConSubmenu {
 function construirPaginas(usuario: UsuarioSesion | null): PaginaNav[] {
   const base: PaginaNav[] = [
     { text: "Inicio", path: "/" },
-    { text: "Especialidades", path: "/reserva" },
     { text: "Doctores", path: "/doctores" },
+    { text: "Sobre nosotros", path: "/sobre-nosotros" },
   ];
 
   if (usuario?.rol === "doctor") {

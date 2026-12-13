@@ -24,7 +24,7 @@ export function leerReservaPendiente(ruta?: string): ReservaPendiente | null {
     const valor = JSON.parse(sessionStorage.getItem(CLAVE) ?? 'null');
     if (!valor) return null;
     if (!Number.isFinite(valor.venceEn) || valor.venceEn <= Date.now()
-      || typeof valor.ruta !== 'string' || !/^\/(doctores\/\d+|especialidades\/\d+\/turnos)$/.test(valor.ruta)
+      || typeof valor.ruta !== 'string' || !/^\/(doctores\/\d+)$/.test(valor.ruta)
       || typeof valor.fecha !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(valor.fecha)
       || !Number.isInteger(valor.doctorId) || valor.doctorId <= 0
       || typeof valor.horario !== 'string' || !Number.isFinite(Date.parse(valor.horario))

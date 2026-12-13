@@ -1,0 +1,6 @@
+# Material de exploración visual que no forma parte del sitio.
+/mockups/
+
+# Snapshots generados por MikroORM al ensayar la release en MySQL local.
+/backend-dsw/src/migrations/.snapshot-hospitalripper_test.json
+/backend-dsw/src/migrations/.snapshot-hospitalripper_migraciones.json

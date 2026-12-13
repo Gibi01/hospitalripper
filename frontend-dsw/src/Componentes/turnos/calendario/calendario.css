@@ -32,8 +32,8 @@
   }
 }
 .calendario .fc .fc-button-group:has(> .fc-dayGridMonth-button) > .fc-button.fc-button-active {
-  background: linear-gradient(var(--color-infrarrojo), var(--color-infrarrojo)) no-repeat bottom / 100% 3px, var(--color-blanco);
-  color: var(--color-grafito);
+  background: linear-gradient(var(--color-infrarrojo), var(--color-infrarrojo)) no-repeat bottom / 100% 3px, var(--color-grafito);
+  color: var(--color-blanco);
   font-weight: 700;
 }
 .calendario .fc .fc-button-group:has(> .fc-dayGridMonth-button) > .fc-button:focus-visible {
@@ -45,12 +45,24 @@
 .calendario .fc-col-header-cell-cushion { padding: 10px 2px; }
 .calendario .fc-timegrid-slot { height: 30px; }
 .calendario .fc-event:focus-visible { outline: 3px solid var(--color-foco); outline-offset: 2px; }
-.calendario .fc :is(.fc-daygrid-day, .fc-timegrid-col).fc-day-today {
+.calendario .fc .fc-timegrid-col.fc-day-today {
   background-color: var(--color-superficie-suave);
 }
-.calendario .fc .fc-day-today :is(.fc-daygrid-day-number, .fc-col-header-cell-cushion) {
-  color: var(--color-grafito);
+.calendario .fc .fc-daygrid-day.fc-day-today {
+  background-color: var(--color-grafito);
+  color: var(--color-blanco);
+}
+.calendario .fc .fc-day-today .fc-daygrid-day-number {
+  margin: 3px;
+  color: var(--color-blanco);
   font-weight: 700;
+}
+.calendario .fc .fc-day-today .fc-col-header-cell-cushion {
+  background-color: var(--color-grafito);
+  color: var(--color-blanco);
+  border-radius: 6px;
+  font-weight: 700;
+  padding-inline: 8px;
 }
 .calendario-turnos-reservados .fc-timegrid-event { font-size: 0.75rem; line-height: 1; }
 .calendario-turnos-reservados .fc-timegrid-event .fc-event-title-container { min-width: 0; }

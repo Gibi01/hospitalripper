@@ -1,25 +1,16 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { borrarReservaPendiente } from '../Servicios/turnos/reservaPendiente';
 import type { UsuarioSesion } from '../Tipos/dominio';
 import { authClient } from '../Servicios/autenticacion/authClient';
+import { AuthContext } from './useAuth';
 import { obtenerSesion } from '../Servicios/autenticacion/authService';
-
-interface AuthContextValue {
-  usuario: UsuarioSesion | null;
-  estaAutenticado: boolean;
-  cargandoSesion: boolean;
-  guardarSesion: (usuario: UsuarioSesion) => void;
-  actualizarUsuario: (parcial: Partial<UsuarioSesion>) => void;
-  cerrarSesion: () => Promise<void>;
-}
-
-const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<UsuarioSesion | null>(null);
   const [cargandoPerfil, setCargandoPerfil] = useState(true);
   const { data: sesion, isPending, refetch } = authClient.useSession();
+  const idSesion = sesion?.user.id;
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -32,21 +23,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (isPending) return;
     let cancelado = false;
-    if (!sesion) {
-      setUsuario(null);
-      setCargandoPerfil(false);
-      return;
+    async function cargarPerfil() {
+      if (cancelado) return;
+      if (!idSesion) {
+        setUsuario(null);
+        setCargandoPerfil(false);
+        return;
+      }
+      setCargandoPerfil(true);
+      try {
+        const perfil = await obtenerSesion();
+        if (!cancelado) setUsuario(perfil);
+      } catch {
+        if (!cancelado) setUsuario(null);
+      } finally {
+        if (!cancelado) setCargandoPerfil(false);
+      }
     }
-    setCargandoPerfil(true);
-    obtenerSesion().then((perfil) => {
-      if (!cancelado) setUsuario(perfil);
-    }).catch(() => {
-      if (!cancelado) setUsuario(null);
-    }).finally(() => {
-      if (!cancelado) setCargandoPerfil(false);
-    });
+    void Promise.resolve().then(cargarPerfil);
     return () => { cancelado = true; };
-  }, [sesion?.user.id, isPending]);
+  }, [idSesion, isPending]);
 
   useEffect(() => {
     function manejarSesionVencida() {
@@ -71,10 +67,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     actualizarUsuario: (parcial) => setUsuario((prev) => prev ? { ...prev, ...parcial } : null),
     cerrarSesion,
   }}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth(): AuthContextValue {
-  const contexto = useContext(AuthContext);
-  if (!contexto) throw new Error('useAuth debe usarse dentro de <AuthProvider>');
-  return contexto;
 }

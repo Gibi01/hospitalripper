@@ -24,14 +24,14 @@ flowchart TB
 |---|---|---|
 | **VirtualBox y Ubuntu Server** | PC anfitriona y VM, respectivamente | VirtualBox ejecuta la VM y Ubuntu administra sus archivos, red y procesos. |
 | **Cloudflare** | Servicio externo | Recibe las solicitudes al dominio público y las encamina hacia la instalación. |
-| **Nginx** | Proceso en Ubuntu | Sirve el sitio y sus recursos. Las rutas de la interfaz, como `/especialidades`, se resuelven entregando `index.html`. Las que empiezan con `/api/` se reenvían a Express conservando el prefijo. |
+| **Nginx** | Proceso en Ubuntu | Sirve el sitio y sus recursos. Las rutas de la interfaz, como `/doctores`, se resuelven entregando `index.html`. Las que empiezan con `/api/` se reenvían a Express conservando el prefijo. |
 | **Frontend** | Los archivos están en Ubuntu y React se ejecuta en el navegador | Vite compila TypeScript, React y Material UI en `frontend-dsw/dist/`. El navegador descarga esos archivos, dibuja la interfaz y consulta la API. |
 | **Backend** | Proceso Node.js en Ubuntu | Express recibe las solicitudes de la API y aplica las reglas del sistema. Better Auth gestiona las sesiones. La entrada del proceso es `backend-dsw/dist/app.js`. |
 | **Datos** | MySQL local o remoto | MySQL guarda usuarios, turnos, agendas y especialidades. MikroORM se ejecuta dentro del backend y traduce sus operaciones a consultas de base de datos. También aplica y registra migraciones. |
 
 ### Dos solicitudes de ejemplo
 
-1. **Abrir `/especialidades`.** La solicitud llega por Cloudflare a Nginx. Nginx entrega `index.html` y los archivos de la interfaz. React empieza a ejecutarse en el navegador. Si necesita el catálogo, hace una segunda solicitud a la API.
+1. **Abrir `/doctores`.** La solicitud llega por Cloudflare a Nginx. Nginx entrega `index.html` y los archivos de la interfaz. React empieza a ejecutarse en el navegador. Si necesita el catálogo, hace una segunda solicitud a la API.
 2. **Reservar un turno.** React envía `POST /api/turnos`. Nginx lo reenvía a Express. La API comprueba la sesión y valida la reserva. Si corresponde, guarda el turno en MySQL mediante MikroORM y devuelve una respuesta JSON al navegador.
 
 **GitHub participa en el despliegue.** Un `push` deja el código disponible para la VM. En la [actualización manual](#actualización-manual-después-de-un-push), Git obtiene el commit y pnpm instala dependencias y compila. Una vez activa la versión, las solicitudes del sitio siguen el recorrido del diagrama.
@@ -217,7 +217,7 @@ Verificar las capas en orden. Sustituir el puerto y dominio de ejemplo por los v
 ```bash
 curl -fsS http://127.0.0.1:3000/api/health
 curl -fsS https://hospitalripper.com/api/health
-curl -fsS -o /dev/null https://hospitalripper.com/especialidades
+curl -fsS -o /dev/null https://hospitalripper.com/doctores
 ```
 
 - **API local.** `/api/health` debe devolver `{"status":"ok"}`. El endpoint ejecuta `SELECT 1` para verificar la conexión con MySQL.
@@ -250,6 +250,9 @@ Se espera `varchar(500)`, `Null = YES` y una fila en el historial. Para probar l
 La configuración y el ejecutor viven en [`orm.ts`](../backend-dsw/src/shared/db/orm.ts) y [`aplicar-migraciones.ts`](../backend-dsw/src/shared/scripts/aplicar-migraciones.ts).
 
 La migración [`Migration20261209000000`](../backend-dsw/src/migrations/Migration20261209000000.ts) agrega el campo `doctor.tratamiento` para las opciones `Dr` y `Dra`. El campo admite `NULL` para conservar los registros anteriores. Se aplica con el mismo comando `migration:up` antes de activar la versión que lo usa.
+
+La migración [`Migration20261211000000`](../backend-dsw/src/migrations/Migration20261211000000.ts) agrega la fecha de cada bloque de agenda y la respuesta sobre primera consulta, y amplía los tipos de notificaciones de turnos sin quitar los anteriores. Los bloques semanales anteriores quedan disponibles para recuperar duraciones históricas. Para abrir nuevas reservas después de activar esta versión, cargá las fechas de atención de cada profesional. Las reservas existentes se conservan.
+
 
 ## Correo del formulario de contacto
 

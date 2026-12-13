@@ -17,6 +17,7 @@ const { Usuario } = await import('../../../dist/recursos/usuarios/usuario.entida
 const { Agenda } = await import('../../../dist/recursos/agenda/agenda.entidad.js');
 const { Turno } = await import('../../../dist/recursos/turno/turno.entidad.js');
 const { NotificacionTurno } = await import('../../../dist/recursos/turno/notificacionTurno.entidad.js');
+const { encolarRecordatorios } = await import('../../../dist/recursos/turno/notificacionTurno.servicio.js');
 const { ObraSocial } = await import('../../../dist/recursos/obraSocial/obraSocial.entidad.js');
 const { MotivoCancelacion } = await import('../../../dist/recursos/motivoCancelacion/motivoCancelacion.entidad.js');
 
@@ -130,11 +131,11 @@ describe('Doctor como usuario + estados de turno', () => {
   });
 
   it('el doctor puede crear su propia agenda, pero no la de otro doctor', async () => {
-    const { diaSemana } = fechaManana();
+    const { fecha } = fechaManana();
     const resPropia = await request(app)
       .post('/api/agendas')
       .set('Cookie', `${cookieDoctor}`)
-      .send({ doctorId: MATRICULA, diaSemana, horaInicio: '08:00', horaFin: '12:00', duracionTurnoMinutos: 30 });
+      .send({ doctorId: MATRICULA, fecha, horaInicio: '08:00', horaFin: '12:00', duracionTurnoMinutos: 30 });
     expect(resPropia.status).toBe(201);
     agendaId = resPropia.body.data.id;
     const propio = await request(app).get('/api/doctores/mios').set('Cookie', cookieDoctor);
@@ -150,7 +151,7 @@ describe('Doctor como usuario + estados de turno', () => {
     const resAjena = await request(app)
       .post('/api/agendas')
       .set('Cookie', `${cookieDoctor}`)
-      .send({ doctorId: MATRICULA + 1, diaSemana, horaInicio: '08:00', horaFin: '12:00', duracionTurnoMinutos: 30 });
+      .send({ doctorId: MATRICULA + 1, fecha, horaInicio: '08:00', horaFin: '12:00', duracionTurnoMinutos: 30 });
     expect(resAjena.status).toBe(403);
   });
 
@@ -273,13 +274,13 @@ describe('Doctor como usuario + estados de turno', () => {
     const [slotA, slotB] = resDisp.body.data;
 
     const especialidadIncorrecta = await request(app).post('/api/turnos').set('Cookie', cookiePaciente)
-      .send({ doctorId: MATRICULA, fechaHoraTurno: slotA, especialidadId: idEspecialidad + 100000 });
+      .send({ doctorId: MATRICULA, primeraConsulta: true, fechaHoraTurno: slotA, especialidadId: idEspecialidad + 100000 });
     expect(especialidadIncorrecta.status).toBe(400);
 
     const resTurnoA = await request(app)
       .post('/api/turnos')
       .set('Cookie', `${cookiePaciente}`)
-      .send({ doctorId: MATRICULA, fechaHoraTurno: slotA, especialidadId: idEspecialidad, obraSocialId: idObraSocial });
+      .send({ doctorId: MATRICULA, primeraConsulta: true, fechaHoraTurno: slotA, especialidadId: idEspecialidad, obraSocialId: idObraSocial });
     expect(resTurnoA.status).toBe(201);
     expect(resTurnoA.body.data.especialidad).toBe(`Especialidad test ${sufijo}`);
     expect(resTurnoA.body.data.estado).toBe('pendiente');
@@ -289,7 +290,7 @@ describe('Doctor como usuario + estados de turno', () => {
     const resTurnoB = await request(app)
       .post('/api/turnos')
       .set('Cookie', `${cookiePaciente}`)
-      .send({ doctorId: MATRICULA, fechaHoraTurno: slotB, especialidadId: idEspecialidad, obraSocialId: idObraSocial });
+      .send({ doctorId: MATRICULA, primeraConsulta: true, fechaHoraTurno: slotB, especialidadId: idEspecialidad, obraSocialId: idObraSocial });
     expect(resTurnoB.status).toBe(201);
     turnoNoAsistidoId = resTurnoB.body.data.id;
 
@@ -354,7 +355,7 @@ describe('Doctor como usuario + estados de turno', () => {
     for (const motivo of [preestablecido, personalizado]) {
       const disponible = await request(app).get(`/api/turnos/disponibilidad?doctorId=${MATRICULA}&fecha=${fecha}`);
       const reserva = await request(app).post('/api/turnos').set('Cookie', cookiePaciente)
-        .send({ doctorId: MATRICULA, fechaHoraTurno: disponible.body.data[0], especialidadId: idEspecialidad, obraSocialId: idObraSocial });
+        .send({ doctorId: MATRICULA, primeraConsulta: true, fechaHoraTurno: disponible.body.data[0], especialidadId: idEspecialidad, obraSocialId: idObraSocial });
       expect(reserva.status).toBe(201);
       const ruta = `/api/turnos/${reserva.body.data.id}/cancelar`;
       for (const invalido of [{}, { motivoCancelacion: '  ' }, { ...preestablecido, ...personalizado }]) {
@@ -365,7 +366,44 @@ describe('Doctor como usuario + estados de turno', () => {
       expect(cancelado.body.data).toMatchObject(motivo === preestablecido
         ? { estado: 'cancelado', motivoCancelacion: null, motivoCancelacionPreestablecido: { id: catalogo.body.data.id } }
         : { estado: 'cancelado', motivoCancelacion: 'Surgió un imprevisto', motivoCancelacionPreestablecido: null });
+      const correos = await orm.em.fork().find(NotificacionTurno, { turno: reserva.body.data.id });
+      expect(correos.map(({ tipo, destinatario }) => [tipo, destinatario])).toEqual(expect.arrayContaining([
+        ['cancelado', EMAIL_PACIENTE], ['cancelado_doctor', EMAIL_DOCTOR],
+      ]));
     }
+  });
+
+  it.each([
+    { estado: 'pendiente', anterior: false },
+    { estado: 'pendiente', anterior: true },
+    { estado: 'no_asistido', anterior: true },
+    { estado: 'asistido', anterior: true },
+  ] as const)('solo permite al profesional cancelar su turno pendiente (estado: $estado, pasado: $anterior)', async ({ estado, anterior }) => {
+    const { fecha } = fechaManana();
+    const disponible = await request(app).get(`/api/turnos/disponibilidad?doctorId=${MATRICULA}&fecha=${fecha}`);
+    const reserva = await request(app).post('/api/turnos').set('Cookie', cookiePaciente)
+      .send({ doctorId: MATRICULA, primeraConsulta: true, fechaHoraTurno: disponible.body.data[0], especialidadId: idEspecialidad });
+    expect(reserva.status).toBe(201);
+    expect(reserva.body.data.primeraConsulta).toBe(true);
+    const id = reserva.body.data.id;
+    const ruta = `/api/turnos/${id}/cancelar`;
+    if (anterior) {
+      await orm.em.fork().nativeUpdate(Turno, { id }, { estado, fechaHoraTurno: new Date(Date.now() - 20 * 60_000) });
+      await request(app).patch(ruta).set('Cookie', cookiePaciente).send({ motivoCancelacion: 'Motivo del paciente' }).expect(409);
+    }
+    const cancelado = await request(app).patch(ruta).set('Cookie', cookieDoctor)
+      .send({ motivoCancelacion: 'Cambio de disponibilidad' });
+    if (estado !== 'pendiente') {
+      expect(cancelado.status).toBe(409);
+      expect((await orm.em.fork().findOneOrFail(Turno, { id })).estado).toBe(estado);
+      expect(await orm.em.fork().count(NotificacionTurno, { turno: id, tipo: 'cancelado' })).toBe(0);
+      return;
+    }
+    expect(cancelado.status).toBe(200);
+    expect(cancelado.body.data.estado).toBe('cancelado');
+    await request(app).patch(ruta).set('Cookie', cookieDoctor).send({ motivoCancelacion: 'Reintento' }).expect(409);
+    const correos = await orm.em.fork().find(NotificacionTurno, { turno: id });
+    expect(correos.map(({ tipo, destinatario }) => [tipo, destinatario])).toEqual([['cancelado', EMAIL_PACIENTE]]);
   });
 
   it('el doctor ve en "atiendo" los turnos pendientes con los datos del paciente', async () => {
@@ -421,6 +459,31 @@ describe('Doctor como usuario + estados de turno', () => {
 
     const turno = await orm.em.fork().findOneOrFail(Turno, { id: turnoNoAsistidoId });
     expect(turno.estado).toBe('no_asistido');
+    expect(await orm.em.fork().count(NotificacionTurno, { turno, tipo: 'no_asistido' })).toBe(1);
+  });
+
+  it('encola un solo aviso de 24 h y uno de 2 h aunque el proceso se repita', async () => {
+    const em = orm.em.fork();
+    const turno = em.create(Turno, {
+      doctor: MATRICULA,
+      usuario: await em.findOneOrFail(Usuario, { email: EMAIL_PACIENTE }),
+      estado: 'pendiente',
+      fechaHoraEmision: new Date('2026-12-17T11:00:00Z'),
+      fechaHoraTurno: new Date('2026-12-18T14:00:00Z'),
+    });
+    await em.flush();
+
+    try {
+      for (const hora of ['2026-12-17T14:00:00Z', '2026-12-18T12:00:00Z']) {
+        await Promise.all([encolarRecordatorios(new Date(hora)), encolarRecordatorios(new Date(hora))]);
+      }
+
+      const correos = await em.find(NotificacionTurno, { turno }, { orderBy: { tipo: 'asc' } });
+      expect(correos.map(({ tipo }) => tipo)).toEqual(['recordatorio_24h', 'recordatorio_2h']);
+    } finally {
+      await em.nativeDelete(NotificacionTurno, { turno });
+      await em.nativeDelete(Turno, { id: turno.id });
+    }
   });
 
   it('un paciente no puede marcar turnos como asistidos (no es doctor)', async () => {

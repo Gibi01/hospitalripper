@@ -16,7 +16,7 @@ import { validarFechaTurno } from './validarFechaTurno.js';
 import { reservarTurno } from './reserva/reservarTurno.js';
 const em = orm.em;
 
-const CAMPOS_CREACION = ['doctorId', 'fechaHoraTurno', 'obraSocialId', 'especialidadId'];
+const CAMPOS_CREACION = ['doctorId', 'fechaHoraTurno', 'obraSocialId', 'especialidadId', 'primeraConsulta'];
 const CAMPOS_REQUERIDOS_CREACION = ['doctorId', 'fechaHoraTurno', 'especialidadId'];
 
 const CAMPOS_CANCELACION = ['motivoCancelacion', 'motivoCancelacionPreestablecidoId'];
@@ -68,6 +68,7 @@ function serializarTurno(turno: Turno) {
     fechaHoraTurno: turno.fechaHoraTurno,
     duracionTurnoMinutos: turno.duracionTurnoMinutos ?? null,
     estado: turno.estado,
+    primeraConsulta: turno.primeraConsulta ?? null,
     fechaHoraCancelacion: turno.fechaHoraCancelacion ?? null,
     motivoCancelacion: turno.motivoCancelacion ?? null,
     motivoCancelacionPreestablecido: turno.motivoCancelacionPreestablecido
@@ -94,7 +95,10 @@ function leerDatosReserva(input: Record<string, unknown>) {
     throw new BadRequestError('fechaHoraTurno inválida');
   }
 
-  return { matricula, especialidadId, fechaHoraTurno, obraSocialId: input.obraSocialId };
+  if (typeof input.primeraConsulta !== 'boolean') {
+    throw new BadRequestError('Indicá si es tu primera consulta con este profesional');
+  }
+  return { matricula, especialidadId, fechaHoraTurno, obraSocialId: input.obraSocialId, primeraConsulta: input.primeraConsulta };
 }
 
 async function crearReserva(req: Request, res: Response) {
@@ -200,14 +204,18 @@ async function cancelar(req: Request, res: Response) {
       populate: ['usuario', 'doctor', 'doctor.usuario', 'doctor.especialidades', 'obraSocial', 'motivoCancelacionPreestablecido'],
     });
 
-    if (req.usuario?.rol !== 'admin' && turno.usuario.id !== req.usuario?.id) {
+    const esProfesional = req.usuario?.rol === 'doctor' && turno.doctor.usuario.id === req.usuario.id;
+    if (req.usuario?.rol !== 'admin' && turno.usuario.id !== req.usuario?.id && !esProfesional) {
       throw new ForbiddenError('No podés cancelar un turno que no es tuyo');
+    }
+    if (turno.estado === 'cancelado') {
+      throw new ConflictError('El turno ya está cancelado');
     }
     if (turno.estado !== 'pendiente') {
       throw new ConflictError('Solo se puede cancelar un turno pendiente');
     }
 
-    if (turno.fechaHoraTurno <= new Date()) throw new ConflictError('No se puede cancelar un turno pasado');
+    if (!esProfesional && turno.fechaHoraTurno <= new Date()) throw new ConflictError('No se puede cancelar un turno pasado');
     const { motivoCancelacion, motivoCancelacionPreestablecidoId } = req.body.sanitizedInput as {
       motivoCancelacion?: unknown;
       motivoCancelacionPreestablecidoId?: unknown;
@@ -240,9 +248,8 @@ async function cancelar(req: Request, res: Response) {
     turno.estado = 'cancelado';
     turno.fechaHoraCancelacion = new Date();
 
-    if (req.usuario?.id === turno.usuario.id) {
-      encolarNotificacion(tx, turno, 'cancelado');
-    }
+    encolarNotificacion(tx, turno, 'cancelado');
+    if (req.usuario?.id === turno.usuario.id) encolarNotificacion(tx, turno, 'cancelado_doctor');
 
     await tx.flush();
     return serializarTurno(turno);
@@ -285,7 +292,6 @@ async function marcarAsistido(req: Request, res: Response) {
     }
 
     turno.estado = 'asistido';
-    encolarNotificacion(tx, turno, 'asistido');
     await tx.flush();
     return serializarTurnoParaDoctor(turno);
   });
